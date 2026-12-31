@@ -1,11 +1,12 @@
 const express = require("express");
 const path = require("path");
+const { Pool } = require("pg");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.GEOAPIFY_API_KEY;
-const SUPABASE_URL = process.env.CITYVOICE_SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.CITYVOICE_SUPABASE_SERVICE_ROLE_KEY;
+const DATABASE_URL = process.env.DATABASE_URL;
+const directoryPool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 }) : null;
 const ADMIN_PATH = String(process.env.CITYVOICE_ADMIN_PATH || "").split("/").filter(Boolean).join("/");
 
 app.use(express.json({ limit: "1mb" }));
@@ -16,21 +17,34 @@ function adminAuthorized(req) {
   return !!ADMIN_PATH && supplied.length === ADMIN_PATH.length && supplied === ADMIN_PATH;
 }
 
-async function directoryRequest(endpoint, options = {}) {
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error("CityVoice Directory database credentials are not configured.");
-  const response = await fetch(SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/" + endpoint, {
-    ...options,
-    headers: {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    },
-    signal: AbortSignal.timeout(12000)
-  });
-  const body = await response.text();
-  if (!response.ok) throw new Error("Directory database error " + response.status + ": " + body.slice(0, 300));
-  return body ? JSON.parse(body) : null;
+const directoryFields = ["name","category","brand","description","address","city","province","latitude","longitude","phone","website","logo_url","image_url","is_published"];
+async function ensureDirectoryTable() {
+  if (!directoryPool) return;
+  await directoryPool.query(`CREATE TABLE IF NOT EXISTS business_directory (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    brand TEXT,
+    description TEXT,
+    address TEXT,
+    city TEXT,
+    province TEXT,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    phone TEXT,
+    website TEXT,
+    logo_url TEXT,
+    image_url TEXT,
+    opening_hours JSONB,
+    is_published BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await directoryPool.query("CREATE INDEX IF NOT EXISTS business_directory_published_idx ON business_directory (is_published)");
+  await directoryPool.query("CREATE INDEX IF NOT EXISTS business_directory_name_idx ON business_directory (name)");
+}
+function directoryReady() {
+  if (!directoryPool) throw new Error("Neon database is not configured. Check DATABASE_URL in Render.");
 }
 
 app.get("/" + ADMIN_PATH, (req, res) => {
@@ -41,8 +55,9 @@ app.get("/" + ADMIN_PATH, (req, res) => {
 app.get("/api/admin/businesses", async (req, res) => {
   if (!adminAuthorized(req)) return res.sendStatus(404);
   try {
-    const rows = await directoryRequest("business_directory?select=*&order=updated_at.desc");
-    res.json({ businesses: rows || [] });
+    directoryReady();
+    const result = await directoryPool.query("SELECT * FROM business_directory ORDER BY updated_at DESC");
+    res.json({ businesses: result.rows });
   } catch (error) { res.status(503).json({ error: error.message }); }
 });
 
@@ -51,8 +66,12 @@ app.post("/api/admin/businesses", async (req, res) => {
   try {
     const data = req.body || {};
     if (!String(data.name || "").trim() || !String(data.category || "").trim()) return res.status(400).json({ error: "Business name and category are required." });
-    const saved = await directoryRequest("business_directory?select=*", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...data, name: String(data.name).trim(), category: String(data.category).trim(), updated_at: new Date().toISOString() }) });
-    res.status(201).json({ business: saved && saved[0] });
+    directoryReady();
+    const values = directoryFields.map(field => field === "name" ? String(data.name).trim() : field === "category" ? String(data.category).trim() : field === "is_published" ? !!data.is_published : data[field] ?? null);
+    const columns = directoryFields.join(", ");
+    const placeholders = values.map((_, index) => "$" + (index + 1)).join(", ");
+    const saved = await directoryPool.query("INSERT INTO business_directory (" + columns + ") VALUES (" + placeholders + ") RETURNING *", values);
+    res.status(201).json({ business: saved.rows[0] });
   } catch (error) { res.status(503).json({ error: error.message }); }
 });
 
@@ -61,15 +80,22 @@ app.put("/api/admin/businesses/:id", async (req, res) => {
   try {
     const data = req.body || {};
     if (!String(data.name || "").trim() || !String(data.category || "").trim()) return res.status(400).json({ error: "Business name and category are required." });
-    const saved = await directoryRequest("business_directory?id=eq." + encodeURIComponent(req.params.id) + "&select=*", { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...data, name: String(data.name).trim(), category: String(data.category).trim(), updated_at: new Date().toISOString() }) });
-    res.json({ business: saved && saved[0] });
+    directoryReady();
+    const fields = directoryFields.filter(field => Object.prototype.hasOwnProperty.call(data, field));
+    if (!fields.length) return res.status(400).json({ error: "No business fields supplied." });
+    const values = fields.map(field => field === "name" ? String(data.name).trim() : field === "category" ? String(data.category).trim() : field === "is_published" ? !!data.is_published : data[field] ?? null);
+    const assignments = fields.map((field, index) => field + " = $" + (index + 1));
+    values.push(req.params.id);
+    const saved = await directoryPool.query("UPDATE business_directory SET " + assignments.join(", ") + ", updated_at = NOW() WHERE id = $" + values.length + " RETURNING *", values);
+    res.json({ business: saved.rows[0] || null });
   } catch (error) { res.status(503).json({ error: error.message }); }
 });
 
 app.delete("/api/admin/businesses/:id", async (req, res) => {
   if (!adminAuthorized(req)) return res.sendStatus(404);
   try {
-    await directoryRequest("business_directory?id=eq." + encodeURIComponent(req.params.id), { method: "DELETE" });
+    directoryReady();
+    await directoryPool.query("DELETE FROM business_directory WHERE id = $1", [req.params.id]);
     res.json({ deleted: true });
   } catch (error) { res.status(503).json({ error: error.message }); }
 });
@@ -233,10 +259,11 @@ app.get("/api/places", async (req, res) => {
     );
 
     let manualResults = [];
-    if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
+    if (directoryPool) {
       try {
-        const rows = await directoryRequest("business_directory?is_published=eq.true&select=*");
-        manualResults = (rows || []).filter(row => {
+        const directoryRows = await directoryPool.query("SELECT * FROM business_directory WHERE is_published = TRUE");
+        const rows = directoryRows.rows;
+        manualResults = rows.filter(row => {
           if (brandSearch) return brandSearch.names.some(term => containsPhrase(row.name, term) || containsPhrase(row.brand, term));
           const haystack = [row.name, row.category, row.description].join(" ");
           return match.categories.some(category => containsPhrase(row.category, category.split(".").pop().replace(/_/g, " "))) || match.terms.some(term => containsPhrase(haystack, term));
@@ -327,6 +354,9 @@ app.post("/api/route", async (req, res) => {
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log("CityVoice server running on port " + PORT);
+ensureDirectoryTable().then(() => {
+  app.listen(PORT, "0.0.0.0", () => console.log("CityVoice server running on port " + PORT));
+}).catch(error => {
+  console.error("CityVoice Directory database initialization failed:", error.message);
+  app.listen(PORT, "0.0.0.0", () => console.log("CityVoice server running without directory database on port " + PORT));
 });
