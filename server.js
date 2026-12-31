@@ -400,17 +400,15 @@ app.get("/api/places", async (req, res) => {
       }
     }
 
-    const combinedResults = [...manualResults, ...results].sort((a, b) => {
-      const aManual = a.properties.source === "CityVoice Directory" ? 0 : 1;
-      const bManual = b.properties.source === "CityVoice Directory" ? 0 : 1;
-      return aManual - bManual || a.properties.distance_meters - b.properties.distance_meters;
-    });
+    const combinedResults = [...manualResults, ...results].sort((a, b) =>
+      a.properties.distance_meters - b.properties.distance_meters
+    );
     res.json({
       app: "CityVoice",
       mode,
       search: q,
       total: combinedResults.length,
-      features: combinedResults.slice(0, 3)
+      features: combinedResults.slice(0, 10)
     });
   } catch (error) {
     console.error("Place search error:", error);
