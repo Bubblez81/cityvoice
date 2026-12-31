@@ -54,11 +54,40 @@ body.nav-active #nearbyMapPanel #map{height:100dvh;border-radius:0}
 body.nav-active #navigationPanel{display:block!important;position:fixed;z-index:1000;left:10px;right:10px;bottom:10px;max-height:53dvh;overflow-y:auto;margin:0;padding:14px;background:rgba(18,23,34,.96);backdrop-filter:blur(12px);box-shadow:0 8px 35px rgba(0,0,0,.55)}
 @media(max-width:560px){body.nav-active #navigationPanel{left:8px;right:8px;bottom:8px;max-height:55dvh;padding:12px}body.nav-active .destination-hero{padding:10px}body.nav-active .destination-mark{width:48px;height:48px;flex-basis:48px}body.nav-active .nav-stat{padding:9px}body.nav-active .nav-stat strong{font-size:19px}}
 @media(max-width:560px){main{width:94%;margin-top:14px}.panel{padding:15px}#map{height:260px}.searchbox button{width:100%}.actions button{flex:1}}
+
+/* Premium driver-style active navigation */
+#maneuverBanner{display:none}
+body.nav-active #maneuverBanner{display:flex;position:fixed;z-index:1100;top:14px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 28px));align-items:center;gap:14px;padding:15px 18px;border:1px solid rgba(255,255,255,.14);border-radius:17px;background:rgba(12,17,25,.96);box-shadow:0 12px 36px rgba(0,0,0,.48);backdrop-filter:blur(16px)}
+.maneuver-symbol{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:13px;background:#20d879;color:#06130c;font-size:27px;font-weight:900}
+.maneuver-copy{min-width:0}.maneuver-copy strong{display:block;color:#fff;font-size:17px;line-height:1.25}.maneuver-copy span{display:block;color:#b7c2d0;font-size:12px;margin-top:4px}
+body.nav-active #navigationPanel{left:16px;right:auto;bottom:16px;width:min(360px,calc(100% - 32px));max-height:43dvh;padding:15px;border:1px solid rgba(255,255,255,.16);border-radius:18px;background:rgba(10,15,23,.94);box-shadow:0 12px 38px rgba(0,0,0,.52);backdrop-filter:blur(18px)}
+body.nav-active #navigationPanel h2{font-size:10px;letter-spacing:1.8px;color:#9eacbd;margin:0 0 8px}
+body.nav-active .destination-hero{margin:7px 0 10px;padding:10px;background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.12)}
+body.nav-active .destination-mark{width:43px;height:43px;flex-basis:43px;border-radius:12px}
+body.nav-active .destination-copy strong{font-size:15px}
+body.nav-active .nav-stats{grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+body.nav-active .nav-stat{padding:9px 10px;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.08)}
+body.nav-active .nav-stat strong{font-size:20px;color:#20d879}
+body.nav-active .nav-stat span{font-size:9px;letter-spacing:1px}
+body.nav-active #routeSummary,body.nav-active #currentInstruction,body.nav-active #stepCounter,body.nav-active #stepList{display:none}
+body.nav-active .nav-actions{gap:6px;margin-top:9px}
+body.nav-active .nav-actions button{flex:1;padding:10px 8px;font-size:10px;border-radius:9px}
+body.nav-active #navigationStatus{font-size:11px;margin:8px 0 0}
+body.nav-active .leaflet-control-zoom{border:0!important;box-shadow:0 4px 18px rgba(0,0,0,.35)!important}
+body.nav-active .leaflet-control-zoom a{background:#101722!important;color:#fff!important;border-bottom:1px solid #303b4b!important}
+@media(max-width:560px){
+ body.nav-active #maneuverBanner{top:10px;padding:12px 14px}
+ body.nav-active .maneuver-symbol{width:42px;height:42px;flex-basis:42px}
+ body.nav-active #navigationPanel{left:10px;bottom:10px;width:min(330px,calc(100% - 20px));max-height:38dvh;padding:12px}
+ body.nav-active .nav-actions button{font-size:9px}
+}
+
 </style>
 </head>
 <body>
 <header><div class="logo">CITYVOICE</div><p>Your city. Your voice. Everything nearby.</p></header>
 <main>
+<div id="maneuverBanner" aria-live="polite"><div class="maneuver-symbol" id="maneuverSymbol">↗</div><div class="maneuver-copy"><strong id="maneuverText">Preparing your route…</strong><span id="maneuverDistance">Follow the highlighted road</span></div></div>
 <section class="panel" id="homePanel">
 <button class="secondary home-button" id="homeButton">⌂ HOME / MAIN MENU</button>
 <h2>What are you looking for?</h2>
@@ -426,6 +455,9 @@ function updateNavigationProgress(){
     $("remainingDistance").textContent="Arrived";
     $("remainingTime").textContent="0 min";
     $("currentInstruction").textContent="You have reached your destination.";
+    $("maneuverText").textContent="You have arrived";
+    $("maneuverDistance").textContent=placeName(activeDestination);
+    $("maneuverSymbol").textContent="✓";
     $("navigationStatus").textContent="You have arrived at "+placeName(activeDestination)+".";
     speakNavigation("You have arrived at "+placeName(activeDestination)+". You can say return home when you are ready.");
     activeDestination=null;
@@ -466,6 +498,10 @@ function renderSteps(){
   });
   const step=routeSteps[currentStep];
   $("currentInstruction").textContent=step?getStepText(step):"You have reached your destination.";
+  $("maneuverText").textContent=step?getStepText(step):"You have reached your destination.";
+  $("maneuverDistance").textContent=step&&step.distance?Math.round(Number(step.distance))+" m to next instruction":"Follow the highlighted road";
+  const instruction=(step?getStepText(step):"").toLowerCase();
+  $("maneuverSymbol").textContent=instruction.includes("left")?"↰":instruction.includes("right")?"↱":instruction.includes("u-turn")?"↶":"↑";
   $("stepCounter").textContent=routeSteps.length?"Instruction "+(currentStep+1)+" of "+routeSteps.length:"No turn instructions were returned.";
   $("nextStepButton").disabled=currentStep>=routeSteps.length-1;
 }
