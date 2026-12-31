@@ -148,6 +148,7 @@ const searchTypes = [
   { words: ["supermarket", "grocery", "groceries", "food shop"], categories: ["commercial.supermarket"], terms: ["supermarket", "grocery"] },
   { words: ["mall", "shopping centre", "shopping center"], categories: ["commercial.shopping_mall"], terms: ["mall", "shopping centre"] },
   { words: ["restaurant", "food", "takeaway", "take away"], categories: ["catering"], terms: ["restaurant", "takeaway", "fast food"] },
+  { words: ["bar", "bars", "pub", "pubs", "tavern", "taverns", "nightclub", "nightclubs"], categories: ["catering"], terms: ["bar", "pub", "tavern", "nightclub"] },
   { words: ["cafe", "coffee", "coffee shop"], categories: ["catering.cafe"], terms: ["cafe", "coffee"] },
   { words: ["hotel", "guest house", "accommodation", "lodge"], categories: ["accommodation"], terms: ["hotel", "guest house", "lodge"] },
   { words: ["petrol", "fuel", "petrol station", "gas station"], categories: ["service.vehicle.fuel"], terms: ["petrol", "fuel", "filling station"] },
@@ -297,7 +298,13 @@ app.get("/api/places", async (req, res) => {
         manualResults = rows.filter(row => {
           if (brandSearch) return brandSearch.names.some(term => containsPhrase(row.name, term) || containsPhrase(row.brand, term));
           const haystack = [row.name, row.category, row.description].join(" ");
-          return match.categories.some(category => containsPhrase(row.category, category.split(".").pop().replace(/_/g, " "))) || match.terms.some(term => containsPhrase(haystack, term));
+          const categoryText = normalize(row.category);
+          const categoryWords = categoryText.split(" ");
+          const manualCategoryMatch = [...match.words, ...match.terms].some(term => {
+            const normalizedTerm = normalize(term);
+            return categoryWords.some(word => word === normalizedTerm || word === normalizedTerm + "s" || normalizedTerm === word + "s");
+          }) || match.categories.some(category => containsPhrase(categoryText, category.split(".").pop().replace(/_/g, " ")));
+          return manualCategoryMatch || match.terms.some(term => containsPhrase(haystack, term));
         }).filter(row => validCoordinate(Number(row.latitude), Number(row.longitude))).map(row => {
           const distance = calculateDistance(lat, lon, Number(row.latitude), Number(row.longitude));
           return { type: "Feature", geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] }, properties: { name: row.name, brand: row.brand, categories: [row.category], formatted: [row.address, row.city, row.province].filter(Boolean).join(", "), address_line1: row.address || "", phone: row.phone || "", website: row.website || "", logo: row.logo_data ? ("/api/businesses/" + row.id + "/media/logo") : (row.logo_url || ""), image: row.image_data ? ("/api/businesses/" + row.id + "/media/photo") : (row.image_url || ""), description: row.description || "", distance_meters: Math.round(distance), distance_text: formatDistance(distance), source: "CityVoice Directory", directory_id: row.id } };
