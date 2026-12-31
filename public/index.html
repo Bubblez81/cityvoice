@@ -169,9 +169,8 @@ function beginVoiceListening(mode){
       }
       if(/\b(no|nope|not now|cancel|don't|do not)\b/.test(command)){
         awaitingNavigationConfirmation=null;
-        voiceSessionActive=false;
-        speak("Okay. Navigation has not started. You can ask me to search for another place.");
-        setStatus("Navigation cancelled. Say another destination when ready.");
+        setStatus("Navigation cancelled. Listening for your next destination.");
+        speak("Okay. Navigation cancelled. Tell me what place you would like to find next.",()=>{if(voiceSessionActive)beginVoiceListening("search")});
         return;
       }
       speak("Sorry, I did not catch that. Please say yes to start navigation, or no to cancel.",()=>beginVoiceListening("confirm"));
@@ -346,7 +345,7 @@ async function searchPlaces(){
       $("results").textContent="No matching places found nearby. Try a different spelling or search term.";
       setStatus("No matching "+query+" found nearby.");
       if(resultLayer)resultLayer.clearLayers();
-      speak("I could not find matching places nearby.");
+      speak("I could not find matching places nearby. Tell me another place to search for.",()=>{if(voiceSessionActive)beginVoiceListening("search")});
       return;
     }
     places.forEach((place,index)=>{
@@ -367,6 +366,7 @@ async function searchPlaces(){
     askNavigationConfirmation(places[0]);
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
+    if(voiceSessionActive)speak("I could not complete that search. Tell me another place to search for.",()=>{if(voiceSessionActive)beginVoiceListening("search")});
   }finally{searchInProgress=false}
 }
 function getStepText(step){
