@@ -355,7 +355,13 @@ app.get("/api/places", async (req, res) => {
         });
       } catch (directoryError) { console.error("CityVoice Directory search unavailable:", directoryError.message); }
     }
-    const combinedResults = [...results, ...manualResults].sort((a, b) => a.properties.distance_meters - b.properties.distance_meters);
+    // Give the CityVoice Directory first priority so manually verified businesses
+    // are not hidden by third-party results when the UI displays only three places.
+    const combinedResults = [...manualResults, ...results].sort((a, b) => {
+      const aManual = a.properties.source === "CityVoice Directory" ? 0 : 1;
+      const bManual = b.properties.source === "CityVoice Directory" ? 0 : 1;
+      return aManual - bManual || a.properties.distance_meters - b.properties.distance_meters;
+    });
     res.json({ app: "CityVoice", mode, search: q, total: combinedResults.length, features: combinedResults.slice(0, 3) });
   } catch (error) {
     console.error("Place search error:", error);
