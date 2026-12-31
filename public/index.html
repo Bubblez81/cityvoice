@@ -200,6 +200,7 @@ const $ = id => document.getElementById(id);
 let coordinates = null;
 let latestPlaces = [];
 let lastSearchQuery = "";
+let lastAlternativeIndexes = [];
 let recognition = null;
 let voiceSessionActive = false;
 let awaitingNavigationConfirmation = null;
@@ -242,7 +243,11 @@ function nearbySelectionIndex(command, mode){
     const token=ordinalMatch[1];
     const map={first:0,"1st":0,one:0,"number one":0,second:1,"2nd":1,two:1,"number two":1,third:2,"3rd":2,three:2,"number three":2,fourth:3,"4th":3,four:3,fifth:4,"5th":4,five:4,"number ten":9,tenth:9};
     const numberMatch=token.match(/number (\d+)/);
-    return numberMatch?Number(numberMatch[1])-1:map[token];
+    const ordinal=numberMatch?Number(numberMatch[1])-1:map[token];
+    if(mode==="choose"&&lastAlternativeIndexes.length&&!numberMatch){
+      return lastAlternativeIndexes[ordinal]===undefined?-1:lastAlternativeIndexes[ordinal];
+    }
+    return ordinal;
   }
   if(/\b(?:next|another|other)\s+(?:one|place|shop|branch|option)?\b/.test(text))return Math.max(0,currentIndex+1);
   if(/\b(?:closest|nearest)\b/.test(text))return 0;
@@ -261,6 +266,7 @@ function handleNearbyVoiceCommand(command, mode){
     const current=activeDestination||awaitingNavigationConfirmation;
     const currentIndex=current?latestPlaces.findIndex(place=>place===current):-1;
     const alternatives=latestPlaces.map((place,index)=>({place,index})).filter(item=>item.index!==currentIndex);
+    lastAlternativeIndexes=alternatives.map(item=>item.index);
     if(!alternatives.length){
       speak("I found no other matching places in the nearby results.",()=>beginVoiceListening(mode==="navigation"?"navigation":"search"));
       return true;
