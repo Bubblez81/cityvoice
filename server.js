@@ -145,6 +145,7 @@ const searchTypes = [
   { words: ["pharmacy", "pharmacies", "chemist", "medicine", "medication"], categories: ["healthcare.pharmacy"], terms: ["pharmacy", "chemist"] },
   { words: ["bread", "bakery", "buy bread"], categories: ["commercial.food_and_drink.bakery", "commercial.supermarket"], terms: ["bakery", "bread"] },
   { words: ["sweets", "candy", "chocolates", "confectionery"], categories: ["commercial.food_and_drink", "commercial.supermarket"], terms: ["sweet", "candy", "chocolate", "confectionery"] },
+  { words: ["shop", "shops", "spaza", "spaza shop", "spaza shops", "tuck shop", "convenience store"], categories: ["commercial.supermarket", "commercial.convenience", "commercial.food_and_drink"], terms: ["shop", "spaza", "tuck shop", "convenience store"] },
   { words: ["supermarket", "grocery", "groceries", "food shop"], categories: ["commercial.supermarket"], terms: ["supermarket", "grocery"] },
   { words: ["mall", "shopping centre", "shopping center"], categories: ["commercial.shopping_mall"], terms: ["mall", "shopping centre"] },
   { words: ["restaurant", "food", "takeaway", "take away"], categories: ["catering"], terms: ["restaurant", "takeaway", "fast food"] },
