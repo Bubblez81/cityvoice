@@ -24,6 +24,7 @@ button{background:var(--gold);border:0;border-radius:10px;padding:13px 16px;colo
 button.secondary{background:var(--panel2);border:1px solid var(--gold);color:var(--gold)}
 button:disabled{opacity:.45;cursor:not-allowed}
 .actions,.modebar,.nav-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.actions select{background:var(--panel2);border:1px solid var(--gold);border-radius:10px;padding:11px 12px;color:var(--gold);font:inherit;max-width:100%}
 .modebar button.active{background:var(--gold);color:#090b10}
 .status{color:var(--muted);font-size:14px;margin:13px 0 0;line-height:1.5}
 #map{height:310px;border-radius:12px;overflow:hidden;background:#202a38}
@@ -114,6 +115,12 @@ body.nav-active .leaflet-control-zoom a{background:#101722!important;color:#fff!
 </div>
 <div class="actions">
 <button class="secondary" id="voiceButton" aria-pressed="false">🎙 TALK ON</button>
+<select id="voiceLanguage" aria-label="Voice language" title="Choose the language you will speak">
+<option value="en-ZA">English</option>
+<option value="af-ZA">Afrikaans</option>
+<option value="xh-ZA">isiXhosa</option>
+<option value="zu-ZA">isiZulu</option>
+</select>
 <button class="secondary" id="locationButton">📍 USE MY LOCATION</button>
 </div>
 <div class="status" id="status" role="status">Connecting to GPS. You can start typing while location loads.</div>
@@ -177,7 +184,7 @@ function speak(message,afterSpeak){
   if(!("speechSynthesis" in window)){if(afterSpeak)afterSpeak();return}
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(message);
-  utterance.lang="en-ZA";
+  utterance.lang=$("voiceLanguage")?.value||"en-ZA";
   utterance.rate=1;
   if(afterSpeak)utterance.onend=afterSpeak;
   window.speechSynthesis.speak(utterance);
@@ -190,7 +197,7 @@ function beginVoiceListening(mode){
   voiceBusy=false;
   const instance=new Recognition();
   recognition=instance;
-  instance.lang="en-ZA";
+  instance.lang=$("voiceLanguage")?.value||"en-ZA";
   instance.continuous=false;
   instance.interimResults=false;
   instance.onresult=event=>{
