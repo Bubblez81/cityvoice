@@ -148,7 +148,7 @@ const searchTypes = [
   { words: ["supermarket", "grocery", "groceries", "food shop"], categories: ["commercial.supermarket"], terms: ["supermarket", "grocery"] },
   { words: ["mall", "shopping centre", "shopping center"], categories: ["commercial.shopping_mall"], terms: ["mall", "shopping centre"] },
   { words: ["restaurant", "food", "takeaway", "take away"], categories: ["catering"], terms: ["restaurant", "takeaway", "fast food"] },
-  { words: ["bar", "bars", "pub", "pubs", "tavern", "taverns", "tarven", "tarvens", "nightclub", "nightclubs", "nightlife", "night life", "beer", "beers", "drink", "drinks", "have a beer", "get a beer", "grab a beer", "have a drink"], categories: ["catering.bar", "catering.pub", "catering.nightclub", "catering.biergarten"], terms: ["bar", "pub", "tavern", "tarven", "nightclub", "nightlife", "night life"] },
+  { words: ["bar", "bars", "pub", "pubs", "tavern", "taverns", "tarven", "tarvens", "nightclub", "nightclubs", "nightlife", "night life", "beer", "beers", "bier", "biere", "ibhiya", "iibhiya", "ibhia", "drink", "drinks", "have a beer", "get a beer", "grab a beer", "have a drink", "liquor", "liquor store", "bottle store", "bottle shop", "beer shop", "alcohol shop", "buy beer", "sell beer"], categories: ["catering.bar", "catering.pub", "catering.nightclub", "catering.biergarten", "commercial.alcohol"], terms: ["bar", "pub", "tavern", "tarven", "nightclub", "nightlife", "night life", "beer", "bier", "ibhiya", "liquor", "bottle store", "bottle shop", "beer shop", "alcohol shop"] },
   { words: ["cafe", "coffee", "coffee shop"], categories: ["catering.cafe"], terms: ["cafe", "coffee"] },
   { words: ["hotel", "guest house", "accommodation", "lodge"], categories: ["accommodation"], terms: ["hotel", "guest house", "lodge"] },
   { words: ["petrol", "fuel", "petrol station", "gas station"], categories: ["service.vehicle.fuel"], terms: ["petrol", "fuel", "filling station"] },
@@ -346,7 +346,7 @@ app.get("/api/places", async (req, res) => {
             const normalizedTerm = normalize(term);
             return categoryWords.some(word => word === normalizedTerm || word === normalizedTerm + "s" || normalizedTerm === word + "s") || containsPhrase(categoryText, normalizedTerm);
           }) || match.categories.some(category => containsPhrase(categoryText, category.split(".").pop().replace(/_/g, " ")));
-          const wantsBeer = ["beer", "beers"].some(term => containsPhrase(q, term));
+          const wantsBeer = ["beer", "beers", "bier", "ibhiya", "iibhiya", "ibhia"].some(term => containsPhrase(q, term));
           const isBarOrNightlifeCategory = ["bar", "pub", "tavern", "tarven", "nightlife", "night life", "nightclub"].some(term => containsPhrase(categoryText, term));
           return manualCategoryMatch || (wantsBeer && isBarOrNightlifeCategory) || match.terms.some(term => containsPhrase(haystack, term));
         }).filter(row => validCoordinate(Number(row.latitude), Number(row.longitude))).map(row => {
