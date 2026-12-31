@@ -45,7 +45,7 @@ button{background:var(--gold);border:0;border-radius:9px;padding:12px 16px;font-
 <div class="actions"><button type="submit" id="saveButton">Save business</button><button type="button" class="secondary" id="clearButton">Clear form</button></div>
 <p class="status" id="formStatus">Add a business, then publish it when you are ready for it to appear in public search.</p>
 </form></section>
-<section class="folder-section"><h2>Manage business records</h2><p class="status">All records stay in this folder. Filter by category or search by business name. Published records appear in matching CityVoice category searches.</p><div class="grid" style="margin-bottom:12px"><div><label for="categoryFilter">Filter by category</label><select id="categoryFilter" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px;color:white"><option value="">All categories</option></select></div><div><label for="businessSearch">Find a business</label><input id="businessSearch" placeholder="Search business name…" autocomplete="off"></div></div><div id="businessList" class="status">Loading directory…</div></section>
+<section class="folder-section"><h2>Manage business records</h2><p class="status">All records stay in this folder. Choose a category or search by business name. Published records appear in matching CityVoice category searches.</p><div class="grid" style="margin-bottom:12px"><div><label for="categoryFilter">Filter by category</label><select id="categoryFilter" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px;color:white"><option value="">All categories</option></select></div><div><label for="businessSearch">Search by name or category</label><input id="businessSearch" placeholder="Try pub, bar, spaza shop, pharmacy…" autocomplete="off"></div></div><div id="businessList" class="status">Loading directory…</div></section>
 </div></details>
 </main>
 <script>
@@ -60,7 +60,21 @@ function renderBusinesses(){
  const list=el("businessList");list.innerHTML="";
  const category=el("categoryFilter").value;
  const query=el("businessSearch").value.trim().toLowerCase();
- const filtered=directoryBusinesses.filter(item=>(!category||item.category===category)&&(!query||item.name.toLowerCase().includes(query)));
+ const words=query.replace(/[^\\p{L}\\p{N}\\s-]/gu," ").split(/\\s+/).filter(word=>word&&!["all","the","show","find","search","businesses","business","places","place"].includes(word));
+ const pubTerms=["pub","pubs","bar","bars","tavern","taverns","tarven","tarvens","nightlife","night","beer","bier","ibhiya"];
+ const shopTerms=["shop","shops","spaza","tuck","convenience"];
+ const matchesQuery=item=>{
+  if(!words.length)return true;
+  const name=(item.name||"").toLowerCase(),cat=(item.category||"").toLowerCase(),brand=(item.brand||"").toLowerCase();
+  const full=[name,cat,brand].join(" ");
+  if(words.every(word=>full.includes(word)))return true;
+  const wantsPub=words.some(word=>pubTerms.includes(word));
+  const wantsShop=words.some(word=>shopTerms.includes(word));
+  const isPubCategory=/bar|pub|tavern|tarven|night ?life|beer|bier|ibhiya/.test(cat);
+  const isShopCategory=/shop|spaza|tuck|convenience/.test(cat);
+  return (wantsPub&&isPubCategory)||(wantsShop&&isShopCategory);
+ };
+ const filtered=directoryBusinesses.filter(item=>(!category||item.category===category)&&matchesQuery(item));
  if(!filtered.length){list.textContent="No matching businesses in this category.";return}
  const groups=new Map();
  filtered.forEach(item=>{const key=item.category||"Uncategorised";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)});
