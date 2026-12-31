@@ -273,14 +273,14 @@ function beginVoiceListening(mode){
 }
 function cleanVoiceSearchQuery(phrase){
   return String(phrase||"").toLowerCase()
-    .replace(/^(?:please\\s+)?(?:can you\\s+)?(?:could you\\s+)?(?:search|find|look for|show me|get me|locate)\\s+/,"")
-    .replace(/^(?:me\\s+)?(?:for\\s+)?/,"")
-    .replace(/^(?:a|an|the|some)\\s+/,"")
-    .replace(/\\b(?:nearby|near me|around me|close by|in my area)\\b/g," ")
-    .replace(/\\b(?:please|thanks|thank you)\\b/g," ")
-    .replace(/\\s+/g," ").trim()
-    .replace(/^a\\s+/,"")
-    .replace(/\\s+i$/,"");
+    .replace(/^(?:please\s+)?(?:can you\s+)?(?:could you\s+)?(?:search|find|look for|show me|get me|locate)\s+/,"")
+    .replace(/^(?:me\s+)?(?:for\s+)?/,"")
+    .replace(/^(?:a|an|the|some)\s+/,"")
+    .replace(/\b(?:nearby|near me|around me|close by|in my area)\b/g," ")
+    .replace(/\b(?:please|thanks|thank you)\b/g," ")
+    .replace(/\s+/g," ").trim()
+    .replace(/^a\s+/,"")
+    .replace(/\s+i$/,"");
 }
 function askNavigationConfirmation(place){
   awaitingNavigationConfirmation=place;
