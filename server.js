@@ -148,7 +148,7 @@ const searchTypes = [
   { words: ["supermarket", "grocery", "groceries", "food shop"], categories: ["commercial.supermarket"], terms: ["supermarket", "grocery"] },
   { words: ["mall", "shopping centre", "shopping center"], categories: ["commercial.shopping_mall"], terms: ["mall", "shopping centre"] },
   { words: ["restaurant", "food", "takeaway", "take away"], categories: ["catering"], terms: ["restaurant", "takeaway", "fast food"] },
-  { words: ["bar", "bars", "pub", "pubs", "tavern", "taverns", "nightclub", "nightclubs", "nightlife", "night life"], categories: ["catering"], terms: ["bar", "pub", "tavern", "nightclub", "nightlife", "night life"] },
+  { words: ["bar", "bars", "pub", "pubs", "tavern", "taverns", "nightclub", "nightclubs", "nightlife", "night life", "beer", "beers", "drink", "drinks", "have a beer", "get a beer", "grab a beer", "have a drink"], categories: ["catering"], terms: ["bar", "pub", "tavern", "nightclub", "nightlife", "night life"] },
   { words: ["cafe", "coffee", "coffee shop"], categories: ["catering.cafe"], terms: ["cafe", "coffee"] },
   { words: ["hotel", "guest house", "accommodation", "lodge"], categories: ["accommodation"], terms: ["hotel", "guest house", "lodge"] },
   { words: ["petrol", "fuel", "petrol station", "gas station"], categories: ["service.vehicle.fuel"], terms: ["petrol", "fuel", "filling station"] },
