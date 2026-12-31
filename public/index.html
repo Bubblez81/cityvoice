@@ -141,7 +141,10 @@ function updateUserMarker(){
   if(!userMarker){
     userMarker=L.circleMarker(point,{radius:8,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Your current location");
   }else userMarker.setLatLng(point);
-  if(activeDestination && !$("navigationPanel").classList.contains("hidden")){\n    updateNavigationProgress();\n    map.setView(point,Math.max(map.getZoom(),16),{animate:true,duration:.45});\n  }
+  if(activeDestination && !$("navigationPanel").classList.contains("hidden")){
+    updateNavigationProgress();
+    map.setView(point,Math.max(map.getZoom(),16),{animate:true,duration:.45});
+  }
 }
 function setTravelMode(mode){
   travelMode=mode;
@@ -355,7 +358,12 @@ async function refreshActiveRoute(){
     routeSteps=(route.legs||[]).flatMap(leg=>leg.steps||[]);
     currentStep=0;routeTotalDistance=Number(route.distance||0);window.__cityVoiceRouteTime=Number(route.time||0);
     routeCoordinates=extractRouteCoordinates(route.geometry);
-    if(map&&route.geometry){if(routeLayer)map.removeLayer(routeLayer);routeLayer=L.geoJSON(route.geometry,{style:{color:"#d6ad55",weight:6,opacity:.95}}).addTo(map)}
+    if(map&&route.geometry){
+      if(routeLayer)map.removeLayer(routeLayer);
+      let geometry=route.geometry;
+      if(Array.isArray(geometry)&&geometry.length){const coords=geometry.map(point=>Array.isArray(point)?point:(point&&Number.isFinite(Number(point.lon))&&Number.isFinite(Number(point.lat))?[Number(point.lon),Number(point.lat)]:null)).filter(Boolean);if(coords.length>1)geometry={type:"LineString",coordinates:coords};}
+      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.95}}).addTo(map);
+    }
     renderSteps();lastRemainingDistance=null;updateNavigationProgress();
     $("navigationStatus").textContent="Route updated from your current GPS position.";
     speak("Route updated. "+getStepText(routeSteps[0]||{}));
