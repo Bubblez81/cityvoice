@@ -271,71 +271,69 @@ app.get("/api/places", async (req, res) => {
     );
     const brandSearch = requestedBrand || (!match ? { names: [q] } : null);
     const categories = brandSearch ? broadBrandCategories.join(",") : match.categories.join(",");
-    const radius = 15000; // Keep place discovery consistent in walking and driving modes; route mode still controls directions.
+    const radius = 15000;
+    let results = [];
 
-    if (API_KEY) {
-      try {
-        let results = [];
+    // Third-party results are optional. A provider outage must never hide
+    // businesses that the user personally added to the CityVoice Directory.
     if (API_KEY) {
       try {
         const params = new URLSearchParams({
-      categories,
-      filter: "circle:" + lon + "," + lat + "," + radius,
-      bias: "proximity:" + lon + "," + lat,
-      limit: "200",
-      lang: "en",
-      apiKey: API_KEY
-    });
-
+          categories,
+          filter: "circle:" + lon + "," + lat + "," + radius,
+          bias: "proximity:" + lon + "," + lat,
+          limit: "200",
+          lang: "en",
+          apiKey: API_KEY
+        });
         const response = await fetch("https://api.geoapify.com/v2/places?" + params.toString(), {
-      signal: AbortSignal.timeout(15000)
-    });
+          signal: AbortSignal.timeout(15000)
+        });
         const data = await response.json();
 
         if (!response.ok) {
           console.error("Geoapify places error:", response.status, data);
         } else {
           results = (data.features || []).map(place => {
-      const p = place.properties || {};
-      const coords = place.geometry && place.geometry.coordinates || [];
-      const placeLon = Number(coords[0]);
-      const placeLat = Number(coords[1]);
-      if (!validCoordinate(placeLat, placeLon)) return null;
+            const p = place.properties || {};
+            const coords = place.geometry && place.geometry.coordinates || [];
+            const placeLon = Number(coords[0]);
+            const placeLat = Number(coords[1]);
+            if (!validCoordinate(placeLat, placeLon)) return null;
 
-      const name = p.name || p.address_line1 || "";
-      const categoriesFound = Array.isArray(p.categories) ? p.categories : [];
-      let relevant;
+            const name = p.name || p.address_line1 || "";
+            const categoriesFound = Array.isArray(p.categories) ? p.categories : [];
+            let relevant;
 
-      if (brandSearch) {
-        relevant = brandSearch.names.some(term =>
-          containsPhrase(name, term) ||
-          containsPhrase(p.brand, term) ||
-          containsPhrase(p.operator, term)
-        );
-      } else {
-        const categoryMatches = categoriesFound.some(category =>
-          match.categories.some(target => category === target || category.startsWith(target + "."))
-        );
-        const nameMatches = match.terms.some(term => containsPhrase(name, term));
-        relevant = categoryMatches || nameMatches;
-      }
+            if (brandSearch) {
+              relevant = brandSearch.names.some(term =>
+                containsPhrase(name, term) ||
+                containsPhrase(p.brand, term) ||
+                containsPhrase(p.operator, term)
+              );
+            } else {
+              const categoryMatches = categoriesFound.some(category =>
+                match.categories.some(target => category === target || category.startsWith(target + "."))
+              );
+              const nameMatches = match.terms.some(term => containsPhrase(name, term));
+              relevant = categoryMatches || nameMatches;
+            }
 
-      if (!relevant) return null;
-
-      const distance = calculateDistance(lat, lon, placeLat, placeLon);
-      return {
-        type: "Feature",
-        geometry: { type: "Point", coordinates: [placeLon, placeLat] },
-        properties: {
-          ...p,
-          name: name || "Unnamed place",
-          distance_meters: Math.round(distance),
-          distance_text: formatDistance(distance)
-        }
-      };
-        }).filter(Boolean).sort((a, b) =>
-          a.properties.distance_meters - b.properties.distance_meters
-        );
+            if (!relevant) return null;
+            const distance = calculateDistance(lat, lon, placeLat, placeLon);
+            return {
+              type: "Feature",
+              geometry: { type: "Point", coordinates: [placeLon, placeLat] },
+              properties: {
+                ...p,
+                name: name || "Unnamed place",
+                distance_meters: Math.round(distance),
+                distance_text: formatDistance(distance)
+              }
+            };
+          }).filter(Boolean).sort((a, b) =>
+            a.properties.distance_meters - b.properties.distance_meters
+          );
         }
       } catch (providerError) {
         console.error("Geoapify search unavailable; continuing with CityVoice Directory:", providerError.message);
@@ -346,33 +344,74 @@ app.get("/api/places", async (req, res) => {
     if (directoryPool) {
       try {
         const directoryRows = await directoryPool.query("SELECT * FROM business_directory WHERE is_published = TRUE");
-        const rows = directoryRows.rows;
-        manualResults = rows.filter(row => {
-          if (brandSearch) return brandSearch.names.some(term => containsPhrase(row.name, term) || containsPhrase(row.brand, term));
+        manualResults = directoryRows.rows.filter(row => {
+          if (brandSearch) {
+            return brandSearch.names.some(term =>
+              containsPhrase(row.name, term) || containsPhrase(row.brand, term)
+            );
+          }
           const haystack = [row.name, row.category, row.description].join(" ");
           const categoryText = normalize(row.category);
           const categoryWords = categoryText.split(" ");
           const manualCategoryMatch = [...match.words, ...match.terms].some(term => {
             const normalizedTerm = normalize(term);
-            return categoryWords.some(word => word === normalizedTerm || word === normalizedTerm + "s" || normalizedTerm === word + "s") || containsPhrase(categoryText, normalizedTerm);
-          }) || match.categories.some(category => containsPhrase(categoryText, category.split(".").pop().replace(/_/g, " ")));
-          const wantsBeer = ["beer", "beers", "bier", "ibhiya", "iibhiya", "ibhia"].some(term => containsPhrase(q, term));
-          const isBarOrNightlifeCategory = ["bar", "pub", "tavern", "tarven", "nightlife", "night life", "nightclub"].some(term => containsPhrase(categoryText, term));
-          return manualCategoryMatch || (wantsBeer && isBarOrNightlifeCategory) || match.terms.some(term => containsPhrase(haystack, term));
-        }).filter(row => validCoordinate(Number(row.latitude), Number(row.longitude))).map(row => {
+            return categoryWords.some(word =>
+              word === normalizedTerm || word === normalizedTerm + "s" || normalizedTerm === word + "s"
+            ) || containsPhrase(categoryText, normalizedTerm);
+          }) || match.categories.some(category =>
+            containsPhrase(categoryText, category.split(".").pop().replace(/_/g, " "))
+          );
+          const wantsBeer = ["beer", "beers", "bier", "biere", "ibhiya", "iibhiya", "ibhia"].some(term =>
+            containsPhrase(q, term)
+          );
+          const isBarOrNightlifeCategory = ["bar", "pub", "tavern", "tarven", "nightlife", "night life", "nightclub"].some(term =>
+            containsPhrase(categoryText, term)
+          );
+          return manualCategoryMatch ||
+            (wantsBeer && isBarOrNightlifeCategory) ||
+            match.terms.some(term => containsPhrase(haystack, term));
+        }).filter(row =>
+          validCoordinate(Number(row.latitude), Number(row.longitude))
+        ).map(row => {
           const distance = calculateDistance(lat, lon, Number(row.latitude), Number(row.longitude));
-          return { type: "Feature", geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] }, properties: { name: row.name, brand: row.brand, categories: [row.category], formatted: [row.address, row.city, row.province].filter(Boolean).join(", "), address_line1: row.address || "", phone: row.phone || "", website: row.website || "", logo: row.logo_data ? ("/api/businesses/" + row.id + "/media/logo") : (row.logo_url || ""), image: row.image_data ? ("/api/businesses/" + row.id + "/media/photo") : (row.image_url || ""), description: row.description || "", distance_meters: Math.round(distance), distance_text: formatDistance(distance), source: "CityVoice Directory", directory_id: row.id } };
+          return {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] },
+            properties: {
+              name: row.name,
+              brand: row.brand,
+              categories: [row.category],
+              formatted: [row.address, row.city, row.province].filter(Boolean).join(", "),
+              address_line1: row.address || "",
+              phone: row.phone || "",
+              website: row.website || "",
+              logo: row.logo_data ? ("/api/businesses/" + row.id + "/media/logo") : (row.logo_url || ""),
+              image: row.image_data ? ("/api/businesses/" + row.id + "/media/photo") : (row.image_url || ""),
+              description: row.description || "",
+              distance_meters: Math.round(distance),
+              distance_text: formatDistance(distance),
+              source: "CityVoice Directory",
+              directory_id: row.id
+            }
+          };
         });
-      } catch (directoryError) { console.error("CityVoice Directory search unavailable:", directoryError.message); }
+      } catch (directoryError) {
+        console.error("CityVoice Directory search unavailable:", directoryError.message);
+      }
     }
-    // Give the CityVoice Directory first priority so manually verified businesses
-    // are not hidden by third-party results when the UI displays only three places.
+
     const combinedResults = [...manualResults, ...results].sort((a, b) => {
       const aManual = a.properties.source === "CityVoice Directory" ? 0 : 1;
       const bManual = b.properties.source === "CityVoice Directory" ? 0 : 1;
       return aManual - bManual || a.properties.distance_meters - b.properties.distance_meters;
     });
-    res.json({ app: "CityVoice", mode, search: q, total: combinedResults.length, features: combinedResults.slice(0, 3) });
+    res.json({
+      app: "CityVoice",
+      mode,
+      search: q,
+      total: combinedResults.length,
+      features: combinedResults.slice(0, 3)
+    });
   } catch (error) {
     console.error("Place search error:", error);
     res.status(500).json({ error: "Could not complete the nearby search. Check your connection and try again." });
