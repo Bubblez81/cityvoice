@@ -185,35 +185,35 @@ function normalizeSearchIntent(value) {
   // South African multilingual and code-switched search phrases.
   // Convert common expressions to the same canonical intent used by typed search.
   const phraseRules = [
-    [/\\b(?:ndifuna|ndicela)\\s+(?:i\\s+)?(?:ibhiya|beer|bier)\\b/g, "beer"],
-    [/\\b(?:masiyeni|masiye|siye)\\s+e?tavern\\b/g, "tavern"],
-    [/\\b(?:ndifuna|ndicela)\\s+(?:i\\s+)?(?:tavern|tarven|bar|pub)\\b/g, "tavern"],
-    [/\\b(?:ek soek|ek wil)\\s+(?:n\\s+)?(?:bier|beer|drankie)\\b/g, "beer"],
-    [/\\b(?:ek soek|ek wil na)\\s+(?:n\\s+)?(?:kroeg|taverne|bar|pub)\\b/g, "bar"],
-    [/\\b(?:ndifuna|ndicela)\\s+(?:i\\s+)?hotel\\b/g, "hotel"],
-    [/\\b(?:ek soek|ek benodig)\\s+(?:n\\s+)?hotel\\b/g, "hotel"],
-    [/\\bndifuna\\s+ukutya\\b/g, "food"],
-    [/\\b(?:ek soek kos|ek wil kos he|ek wil eet|waar kan ek eet)\\b/g, "food"],
-    [/\\bndifuna\\s+(?:i\\s+)?petroli\\b/g, "petrol"],
-    [/\\b(?:ek soek petrol|ek soek brandstof)\\b/g, "petrol"],
-    [/\\bndifuna\\s+imali\\b/g, "bank"],
-    [/\\b(?:ek soek geld|waar kan ek geld trek)\\b/g, "bank"]
+    [/\b(?:ndifuna|ndicela)\s+(?:i\s+)?(?:ibhiya|beer|bier)\b/g, "beer"],
+    [/\b(?:masiyeni|masiye|siye)\s+e?tavern\b/g, "tavern"],
+    [/\b(?:ndifuna|ndicela)\s+(?:i\s+)?(?:tavern|tarven|bar|pub)\b/g, "tavern"],
+    [/\b(?:ek soek|ek wil)\s+(?:n\s+)?(?:bier|beer|drankie)\b/g, "beer"],
+    [/\b(?:ek soek|ek wil na)\s+(?:n\s+)?(?:kroeg|taverne|bar|pub)\b/g, "bar"],
+    [/\b(?:ndifuna|ndicela)\s+(?:i\s+)?hotel\b/g, "hotel"],
+    [/\b(?:ek soek|ek benodig)\s+(?:n\s+)?hotel\b/g, "hotel"],
+    [/\bndifuna\s+ukutya\b/g, "food"],
+    [/\b(?:ek soek kos|ek wil kos he|ek wil eet|waar kan ek eet)\b/g, "food"],
+    [/\bndifuna\s+(?:i\s+)?petroli\b/g, "petrol"],
+    [/\b(?:ek soek petrol|ek soek brandstof)\b/g, "petrol"],
+    [/\bndifuna\s+imali\b/g, "bank"],
+    [/\b(?:ek soek geld|waar kan ek geld trek)\b/g, "bank"]
   ];
 
   for (const [pattern, intent] of phraseRules) query = query.replace(pattern, intent);
 
   // Single-word vocabulary helps when people use short queries or mix languages.
   const wordAliases = [
-    [/\\bbier\\b/g, "beer"],
-    [/\\bibhiya\\b/g, "beer"],
-    [/\\bkroeg\\b/g, "bar"],
-    [/\\btaverne\\b/g, "tavern"],
-    [/\\bukutya\\b/g, "food"],
-    [/\\bkos\\b/g, "food"],
-    [/\\bverblyf\\b/g, "accommodation"],
-    [/\\bpetroli\\b/g, "petrol"],
-    [/\\bbrandstof\\b/g, "fuel"],
-    [/\\bimali\\b/g, "bank"]
+    [/\bbier\b/g, "beer"],
+    [/\bibhiya\b/g, "beer"],
+    [/\bkroeg\b/g, "bar"],
+    [/\btaverne\b/g, "tavern"],
+    [/\bukutya\b/g, "food"],
+    [/\bkos\b/g, "food"],
+    [/\bverblyf\b/g, "accommodation"],
+    [/\bpetroli\b/g, "petrol"],
+    [/\bbrandstof\b/g, "fuel"],
+    [/\bimali\b/g, "bank"]
   ];
   for (const [pattern, intent] of wordAliases) query = query.replace(pattern, intent);
 
