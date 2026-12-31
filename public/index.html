@@ -43,6 +43,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .home-button{width:100%;margin-bottom:14px}
 footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}
 .leaflet-container{background:#18202b}
+/* During navigation, keep the live map full-screen behind a compact control panel. */
+body.nav-active{overflow:hidden}
+body.nav-active header{display:none}
+body.nav-active main{width:100%;margin:0}
+body.nav-active #homePanel,body.nav-active main>section:not(#nearbyMapPanel):not(#navigationPanel){display:none}
+body.nav-active #nearbyMapPanel{position:fixed;z-index:20;inset:0;margin:0;padding:0;border:0;border-radius:0;background:#090b10}
+body.nav-active #nearbyMapPanel h2,body.nav-active #mapStatus{display:none}
+body.nav-active #nearbyMapPanel #map{height:100dvh;border-radius:0}
+body.nav-active #navigationPanel{display:block!important;position:fixed;z-index:1000;left:10px;right:10px;bottom:10px;max-height:53dvh;overflow-y:auto;margin:0;padding:14px;background:rgba(18,23,34,.96);backdrop-filter:blur(12px);box-shadow:0 8px 35px rgba(0,0,0,.55)}
+@media(max-width:560px){body.nav-active #navigationPanel{left:8px;right:8px;bottom:8px;max-height:55dvh;padding:12px}body.nav-active .destination-hero{padding:10px}body.nav-active .destination-mark{width:48px;height:48px;flex-basis:48px}body.nav-active .nav-stat{padding:9px}body.nav-active .nav-stat strong{font-size:19px}}
 @media(max-width:560px){main{width:94%;margin-top:14px}.panel{padding:15px}#map{height:260px}.searchbox button{width:100%}.actions button{flex:1}}
 </style>
 </head>
@@ -66,7 +76,7 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}
 </div>
 <div class="status" id="status" role="status">Connecting to GPS. You can start typing while location loads.</div>
 </section>
-<section class="panel">
+<section class="panel" id="nearbyMapPanel">
 <h2>Nearby map</h2>
 <div id="map"></div>
 <p class="status" id="mapStatus">Your location and search results will appear here.</p>
@@ -104,6 +114,7 @@ let map = null;
 let userMarker = null;
 let resultLayer = null;
 let routeLayer = null;
+let destinationMarker = null;
 let watchId = null;
 let routeSteps = [];
 let currentStep = 0;
@@ -216,6 +227,9 @@ function drawResults(places){
 }
 function clearRoute(){
   if(routeLayer&&map){map.removeLayer(routeLayer);routeLayer=null}
+  if(destinationMarker&&map){map.removeLayer(destinationMarker);destinationMarker=null}
+  document.body.classList.remove("nav-active");
+  if(map)setTimeout(()=>map.invalidateSize(),80);
   routeSteps=[];currentStep=0;activeDestination=null;routeCoordinates=[];routeTotalDistance=0;lastRemainingDistance=null;
   $("navigationPanel").classList.add("hidden");
 }
@@ -408,7 +422,9 @@ async function startNavigation(place){
     if(logoUrl){mark.textContent="";mark.style.backgroundImage="url(\""+String(logoUrl).replace(/[\"\\\\]/g,"")+"\")";mark.style.backgroundSize="cover";mark.style.backgroundPosition="center"}
     else {mark.style.backgroundImage="none"}
     currentStep=0;
+    document.body.classList.add("nav-active");
     $("navigationPanel").classList.remove("hidden");
+    if(map)setTimeout(()=>map.invalidateSize(),120);
     $("routeSummary").textContent=(travelMode==="walk"?"Walking":"Driving")+" · "+(route.distance>=1000?(route.distance/1000).toFixed(1)+" km":Math.round(route.distance||0)+" m")+" · about "+formatDuration(route.time);
     renderSteps();
     if(map&&route.geometry){
@@ -424,13 +440,15 @@ async function startNavigation(place){
       }
       if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.9}}).addTo(map);
       if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
+      if(destinationMarker)map.removeLayer(destinationMarker);
+      destinationMarker=L.circleMarker([destination.lat,destination.lon],{radius:10,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Destination: "+destinationTitle);
     }
     updateNavigationProgress();
     if(map&&userMarker){map.setView([coordinates.lat,coordinates.lon],17,{animate:true});}
     $("navigationStatus").textContent="Live GPS navigation is active. Your position and remaining distance update as you move.";
     setStatus("Live navigation to "+placeName(place)+" is active.");
     speak("Navigating to "+placeName(place)+". "+getStepText(routeSteps[0]||{}));
-    $("navigationPanel").scrollIntoView({behavior:"smooth",block:"start"});
+    if(map)setTimeout(()=>map.invalidateSize(),180);
   }catch(error){
     console.error(error);setStatus(error.message);$("navigationStatus").textContent=error.message;
   }
