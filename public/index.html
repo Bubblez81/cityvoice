@@ -254,15 +254,22 @@ function beginVoiceListening(mode){
     if(/\b(repeat|say that again)\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
     const spokenQuery=cleanVoiceSearchQuery(phrase);
     if(!spokenQuery){
-      speak("What type of place are you looking for?",()=>beginVoiceListening("search"));
+      setStatus("I heard you, but did not catch a place or category. Please say it again.");
+      speak("What place or type of place are you looking for?",()=>beginVoiceListening("search"));
       return;
     }
     $("searchInput").value=spokenQuery;
+    setStatus("I heard: " + phrase + ". Searching nearby for " + spokenQuery + "...");
     searchPlaces();
   };
   instance.onerror=event=>{
     if(recognition===instance)recognition=null;
-    if(event.error==="no-speech"||event.error==="aborted"){
+    if(event.error==="no-speech"){
+      voiceBusy=false;
+      setStatus("I did not hear anything clearly. Keep TALK ON and speak again.");
+      return;
+    }
+    if(event.error==="aborted"){
       voiceBusy=false;
       return;
     }
@@ -280,7 +287,7 @@ function beginVoiceListening(mode){
 }
 function cleanVoiceSearchQuery(phrase){
   return String(phrase||"").toLowerCase()
-    .replace(/^(?:please\s+)?(?:can you\s+)?(?:could you\s+)?(?:search|find|look for|show me|get me|locate)\s+/,"")
+    .replace(/^(?:please\s+)?(?:can you\s+)?(?:could you\s+)?(?:i want to go to|i need to find|i am looking for|i'm looking for|take me to|navigate to|go to|search|find|look for|show me|get me|locate)\s+/,"")
     .replace(/^(?:me\s+)?(?:for\s+)?/,"")
     .replace(/^(?:a|an|the|some)\s+/,"")
     .replace(/\b(?:nearby|near me|around me|close by|in my area)\b/g," ")
