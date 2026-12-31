@@ -245,7 +245,12 @@ function beginVoiceListening(mode){
       showHome(true);speak("Navigation ended. What would you like to find?",()=>beginVoiceListening("search"));return;
     }
     if(/\b(repeat|say that again)\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
-    $("searchInput").value=phrase;
+    const spokenQuery=cleanVoiceSearchQuery(phrase);
+    if(!spokenQuery){
+      speak("What type of place are you looking for?",()=>beginVoiceListening("search"));
+      return;
+    }
+    $("searchInput").value=spokenQuery;
     searchPlaces();
   };
   instance.onerror=event=>{
@@ -265,6 +270,17 @@ function beginVoiceListening(mode){
   };
   try{instance.start();setStatus(mode==="confirm"?"Listening. Say yes to start navigation or no to cancel.":"Voice is ON. Say a destination or a command.");}
   catch(e){if(recognition===instance)recognition=null;setStatus("Could not start the microphone. Check microphone permission.");}
+}
+function cleanVoiceSearchQuery(phrase){
+  return String(phrase||"").toLowerCase()
+    .replace(/^(?:please\\s+)?(?:can you\\s+)?(?:could you\\s+)?(?:search|find|look for|show me|get me|locate)\\s+/,"")
+    .replace(/^(?:me\\s+)?(?:for\\s+)?/,"")
+    .replace(/^(?:a|an|the|some)\\s+/,"")
+    .replace(/\\b(?:nearby|near me|around me|close by|in my area)\\b/g," ")
+    .replace(/\\b(?:please|thanks|thank you)\\b/g," ")
+    .replace(/\\s+/g," ").trim()
+    .replace(/^a\\s+/,"")
+    .replace(/\\s+i$/,"");
 }
 function askNavigationConfirmation(place){
   awaitingNavigationConfirmation=place;
