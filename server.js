@@ -9,7 +9,7 @@ const DATABASE_URL = process.env.DATABASE_URL;
 const directoryPool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 }) : null;
 const ADMIN_PATH = String(process.env.CITYVOICE_ADMIN_PATH || "").split("/").filter(Boolean).join("/");
 
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "12mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 function adminAuthorized(req) {
@@ -40,6 +40,7 @@ async function ensureDirectoryTable() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await directoryPool.query("ALTER TABLE business_directory ADD COLUMN IF NOT EXISTS logo_data BYTEA, ADD COLUMN IF NOT EXISTS logo_mime TEXT, ADD COLUMN IF NOT EXISTS image_data BYTEA, ADD COLUMN IF NOT EXISTS image_mime TEXT");
   await directoryPool.query("CREATE INDEX IF NOT EXISTS business_directory_published_idx ON business_directory (is_published)");
   await directoryPool.query("CREATE INDEX IF NOT EXISTS business_directory_name_idx ON business_directory (name)");
 }
@@ -89,6 +90,36 @@ app.put("/api/admin/businesses/:id", async (req, res) => {
     const saved = await directoryPool.query("UPDATE business_directory SET " + assignments.join(", ") + ", updated_at = NOW() WHERE id = $" + values.length + " RETURNING *", values);
     res.json({ business: saved.rows[0] || null });
   } catch (error) { res.status(503).json({ error: error.message }); }
+});
+
+app.put("/api/admin/businesses/:id/media", async (req, res) => {
+  if (!adminAuthorized(req)) return res.sendStatus(404);
+  try {
+    directoryReady();
+    const type = req.body && req.body.type;
+    const dataUrl = String(req.body && req.body.data || "");
+    const match = dataUrl.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (!["logo", "photo"].includes(type) || !match) return res.status(400).json({ error: "Choose a PNG, JPG/JPEG or WEBP image." });
+    const buffer = Buffer.from(match[2], "base64");
+    if (!buffer.length || buffer.length > 5 * 1024 * 1024) return res.status(400).json({ error: "Each image must be 5 MB or smaller." });
+    const column = type === "logo" ? "logo" : "image";
+    const saved = await directoryPool.query("UPDATE business_directory SET " + column + "_data = $1, " + column + "_mime = $2, updated_at = NOW() WHERE id = $3 RETURNING id", [buffer, match[1], req.params.id]);
+    if (!saved.rowCount) return res.status(404).json({ error: "Business not found." });
+    res.json({ uploaded: true, type });
+  } catch (error) { res.status(503).json({ error: error.message }); }
+});
+
+app.get("/api/businesses/:id/media/:type", async (req, res) => {
+  try {
+    directoryReady();
+    const column = req.params.type === "logo" ? "logo" : req.params.type === "photo" ? "image" : null;
+    if (!column) return res.sendStatus(404);
+    const result = await directoryPool.query("SELECT " + column + "_data AS data, " + column + "_mime AS mime FROM business_directory WHERE id = $1 AND is_published = TRUE", [req.params.id]);
+    if (!result.rowCount || !result.rows[0].data) return res.sendStatus(404);
+    res.set("Content-Type", result.rows[0].mime || "image/jpeg");
+    res.set("Cache-Control", "public, max-age=3600");
+    res.send(result.rows[0].data);
+  } catch (error) { res.status(503).end(); }
 });
 
 app.delete("/api/admin/businesses/:id", async (req, res) => {
@@ -269,7 +300,7 @@ app.get("/api/places", async (req, res) => {
           return match.categories.some(category => containsPhrase(row.category, category.split(".").pop().replace(/_/g, " "))) || match.terms.some(term => containsPhrase(haystack, term));
         }).filter(row => validCoordinate(Number(row.latitude), Number(row.longitude))).map(row => {
           const distance = calculateDistance(lat, lon, Number(row.latitude), Number(row.longitude));
-          return { type: "Feature", geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] }, properties: { name: row.name, brand: row.brand, categories: [row.category], formatted: [row.address, row.city, row.province].filter(Boolean).join(", "), address_line1: row.address || "", phone: row.phone || "", website: row.website || "", logo: row.logo_url || "", image: row.image_url || "", description: row.description || "", distance_meters: Math.round(distance), distance_text: formatDistance(distance), source: "CityVoice Directory", directory_id: row.id } };
+          return { type: "Feature", geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] }, properties: { name: row.name, brand: row.brand, categories: [row.category], formatted: [row.address, row.city, row.province].filter(Boolean).join(", "), address_line1: row.address || "", phone: row.phone || "", website: row.website || "", logo: row.logo_data ? ("/api/businesses/" + row.id + "/media/logo") : (row.logo_url || ""), image: row.image_data ? ("/api/businesses/" + row.id + "/media/photo") : (row.image_url || ""), description: row.description || "", distance_meters: Math.round(distance), distance_text: formatDistance(distance), source: "CityVoice Directory", directory_id: row.id } };
         });
       } catch (directoryError) { console.error("CityVoice Directory search unavailable:", directoryError.message); }
     }
