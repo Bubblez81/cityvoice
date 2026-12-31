@@ -150,13 +150,13 @@ function beginVoiceListening(mode){
     const command=phrase.toLowerCase();
     recognition=null;
     if(mode==="navigation"){
-      if(/\\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\\b/.test(command)){
+      if(/\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\b/.test(command)){
         showHome();
         speak("Navigation ended. You are back at the home page. What would you like to find?");
         return;
       }
-      if(/\\b(repeat|say that again)\\b/.test(command)){repeatInstruction();return}
-      if(/\\b(next|next instruction)\\b/.test(command)){nextInstruction();return}
+      if(/\b(repeat|say that again)\b/.test(command)){repeatInstruction();return}
+      if(/\b(next|next instruction)\b/.test(command)){nextInstruction();return}
       speak("I am still navigating. Say return home to go back to the main menu.",()=>beginVoiceListening("navigation"));
       return;
     }
@@ -530,7 +530,10 @@ async function startNavigation(place){
 }
 function repeatInstruction(){
   const step=routeSteps[currentStep];
-  if(step)speak(getStepText(step));
+  if(step){
+    if(voiceSessionActive&&!$("navigationPanel").classList.contains("hidden"))speakNavigation(getStepText(step));
+    else speak(getStepText(step));
+  }
 }
 function nextInstruction(){
   if(currentStep<routeSteps.length-1){currentStep++;renderSteps();repeatInstruction()}
