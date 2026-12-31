@@ -57,7 +57,7 @@ app.get("/api/admin/businesses", async (req, res) => {
   if (!adminAuthorized(req)) return res.sendStatus(404);
   try {
     directoryReady();
-    const result = await directoryPool.query("SELECT * FROM business_directory ORDER BY updated_at DESC");
+    const result = await directoryPool.query("SELECT id, name, category, brand, description, address, city, province, latitude, longitude, phone, website, logo_url, image_url, is_published, created_at, updated_at FROM business_directory ORDER BY updated_at DESC");
     res.json({ businesses: result.rows });
   } catch (error) { res.status(503).json({ error: error.message }); }
 });
