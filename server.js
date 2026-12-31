@@ -4,9 +4,75 @@ const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.GEOAPIFY_API_KEY;
+const SUPABASE_URL = process.env.CITYVOICE_SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.CITYVOICE_SUPABASE_SERVICE_ROLE_KEY;
+const ADMIN_PATH = String(process.env.CITYVOICE_ADMIN_PATH || "").replace(/^\\/+|\\/+$/g, "");
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
+
+function adminAuthorized(req) {
+  const supplied = String(req.get("x-cityvoice-admin-path") || "");
+  return !!ADMIN_PATH && supplied.length === ADMIN_PATH.length && supplied === ADMIN_PATH;
+}
+
+async function directoryRequest(endpoint, options = {}) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error("CityVoice Directory database credentials are not configured.");
+  const response = await fetch(SUPABASE_URL.replace(/\\/$/, "") + "/rest/v1/" + endpoint, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+  const body = await response.text();
+  if (!response.ok) throw new Error("Directory database error " + response.status + ": " + body.slice(0, 300));
+  return body ? JSON.parse(body) : null;
+}
+
+app.get("/" + ADMIN_PATH, (req, res) => {
+  if (!ADMIN_PATH) return res.sendStatus(404);
+  res.sendFile(path.join(__dirname, "private", "admin.html"));
+});
+
+app.get("/api/admin/businesses", async (req, res) => {
+  if (!adminAuthorized(req)) return res.sendStatus(404);
+  try {
+    const rows = await directoryRequest("business_directory?select=*&order=updated_at.desc");
+    res.json({ businesses: rows || [] });
+  } catch (error) { res.status(503).json({ error: error.message }); }
+});
+
+app.post("/api/admin/businesses", async (req, res) => {
+  if (!adminAuthorized(req)) return res.sendStatus(404);
+  try {
+    const data = req.body || {};
+    if (!String(data.name || "").trim() || !String(data.category || "").trim()) return res.status(400).json({ error: "Business name and category are required." });
+    const saved = await directoryRequest("business_directory?select=*", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...data, name: String(data.name).trim(), category: String(data.category).trim(), updated_at: new Date().toISOString() }) });
+    res.status(201).json({ business: saved && saved[0] });
+  } catch (error) { res.status(503).json({ error: error.message }); }
+});
+
+app.put("/api/admin/businesses/:id", async (req, res) => {
+  if (!adminAuthorized(req)) return res.sendStatus(404);
+  try {
+    const data = req.body || {};
+    if (!String(data.name || "").trim() || !String(data.category || "").trim()) return res.status(400).json({ error: "Business name and category are required." });
+    const saved = await directoryRequest("business_directory?id=eq." + encodeURIComponent(req.params.id) + "&select=*", { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...data, name: String(data.name).trim(), category: String(data.category).trim(), updated_at: new Date().toISOString() }) });
+    res.json({ business: saved && saved[0] });
+  } catch (error) { res.status(503).json({ error: error.message }); }
+});
+
+app.delete("/api/admin/businesses/:id", async (req, res) => {
+  if (!adminAuthorized(req)) return res.sendStatus(404);
+  try {
+    await directoryRequest("business_directory?id=eq." + encodeURIComponent(req.params.id), { method: "DELETE" });
+    res.json({ deleted: true });
+  } catch (error) { res.status(503).json({ error: error.message }); }
+});
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "online", app: "CityVoice" });
@@ -166,13 +232,22 @@ app.get("/api/places", async (req, res) => {
       a.properties.distance_meters - b.properties.distance_meters
     );
 
-    res.json({
-      app: "CityVoice",
-      mode,
-      search: q,
-      total: results.length,
-      features: results.slice(0, 3)
-    });
+    let manualResults = [];
+    if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const rows = await directoryRequest("business_directory?is_published=eq.true&select=*");
+        manualResults = (rows || []).filter(row => {
+          if (brandSearch) return brandSearch.names.some(term => containsPhrase(row.name, term) || containsPhrase(row.brand, term));
+          const haystack = [row.name, row.category, row.description].join(" ");
+          return match.categories.some(category => containsPhrase(row.category, category.split(".").pop().replace(/_/g, " "))) || match.terms.some(term => containsPhrase(haystack, term));
+        }).filter(row => validCoordinate(Number(row.latitude), Number(row.longitude))).map(row => {
+          const distance = calculateDistance(lat, lon, Number(row.latitude), Number(row.longitude));
+          return { type: "Feature", geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] }, properties: { name: row.name, brand: row.brand, categories: [row.category], formatted: [row.address, row.city, row.province].filter(Boolean).join(", "), address_line1: row.address || "", phone: row.phone || "", website: row.website || "", logo: row.logo_url || "", image: row.image_url || "", description: row.description || "", distance_meters: Math.round(distance), distance_text: formatDistance(distance), source: "CityVoice Directory", directory_id: row.id } };
+        });
+      } catch (directoryError) { console.error("CityVoice Directory search unavailable:", directoryError.message); }
+    }
+    const combinedResults = [...results, ...manualResults].sort((a, b) => a.properties.distance_meters - b.properties.distance_meters);
+    res.json({ app: "CityVoice", mode, search: q, total: combinedResults.length, features: combinedResults.slice(0, 3) });
   } catch (error) {
     console.error("Place search error:", error);
     res.status(500).json({ error: "Could not complete the nearby search. Check your connection and try again." });
