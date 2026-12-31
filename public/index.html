@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,660 +5,364 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090b10">
 <title>CityVoice — Your city. Your voice.</title>
-
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root {
-  --bg:#090b10;
-  --panel:#121722;
-  --panel2:#192131;
-  --gold:#d6ad55;
-  --muted:#a9b3c4;
-  --line:#293346;
-  --white:#f7f8fb;
-}
-* {box-sizing:border-box}
-body {
-  margin:0;
-  background:var(--bg);
-  color:var(--white);
-  font-family:Arial,sans-serif;
-  min-height:100vh;
-}
-header {
-  padding:22px 18px;
-  border-bottom:1px solid var(--line);
-  text-align:center;
-}
-.logo {
-  color:var(--gold);
-  font-size:29px;
-  font-weight:800;
-  letter-spacing:1px;
-}
-header p {color:var(--muted);margin:8px 0 0}
-main {
-  width:min(760px,92%);
-  margin:35px auto;
-}
-.panel {
-  background:var(--panel);
-  border:1px solid var(--line);
-  border-radius:18px;
-  padding:22px;
-  margin-bottom:20px;
-}
-h2 {font-size:20px;margin-top:0}
-.searchbox {
-  display:flex;
-  gap:10px;
-  flex-wrap:wrap;
-}
-input {
-  flex:1;
-  min-width:180px;
-  background:var(--panel2);
-  border:1px solid var(--line);
-  border-radius:10px;
-  padding:15px;
-  color:white;
-  font-size:16px;
-}
-button {
-  background:var(--gold);
-  border:0;
-  border-radius:10px;
-  padding:14px 18px;
-  color:#090b10;
-  font-weight:bold;
-  cursor:pointer;
-  font-size:15px;
-}
-button.secondary {
-  background:var(--panel2);
-  border:1px solid var(--gold);
-  color:var(--gold);
-}
-button:disabled {opacity:.5;cursor:not-allowed}
-.actions {
-  display:flex;
-  gap:10px;
-  margin-top:14px;
-  flex-wrap:wrap;
-}
-.status {color:var(--muted);font-size:14px;margin-top:15px}
-.result {
-  background:var(--panel2);
-  border:1px solid var(--line);
-  border-radius:12px;
-  padding:15px;
-  margin-top:12px;
-}
-.result h3 {margin:0 0 8px;color:var(--gold)}
-.result p {color:var(--muted);margin:5px 0}
-.result a {color:var(--gold)}
-.result button {margin-top:10px}
-.home-button {
-  display:block;
-  width:100%;
-  margin-bottom:15px;
-}
-footer {
-  text-align:center;
-  color:var(--muted);
-  padding:25px;
-  font-size:13px;
-}
+:root{--bg:#090b10;--panel:#121722;--panel2:#192131;--gold:#d6ad55;--muted:#a9b3c4;--line:#293346;--white:#f7f8fb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,sans-serif;min-height:100vh}
+header{padding:20px 16px;border-bottom:1px solid var(--line);text-align:center}
+.logo{color:var(--gold);font-size:29px;font-weight:800;letter-spacing:1.5px}
+header p{color:var(--muted);margin:7px 0 0}
+main{width:min(900px,94%);margin:22px auto 35px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:16px}
+h2{font-size:19px;margin:0 0 15px}
+.searchbox{display:flex;gap:9px;flex-wrap:wrap}
+input{flex:1;min-width:180px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;color:white;font-size:16px}
+button{background:var(--gold);border:0;border-radius:10px;padding:13px 16px;color:#090b10;font-weight:bold;cursor:pointer;font-size:14px}
+button.secondary{background:var(--panel2);border:1px solid var(--gold);color:var(--gold)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.actions,.modebar,.nav-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.modebar button.active{background:var(--gold);color:#090b10}
+.status{color:var(--muted);font-size:14px;margin:13px 0 0;line-height:1.5}
+#map{height:310px;border-radius:12px;overflow:hidden;background:#202a38}
+.result{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:11px}
+.result h3{color:var(--gold);font-size:16px;margin:0 0 7px}
+.result p{color:var(--muted);font-size:14px;margin:5px 0;line-height:1.4}
+.result button{margin-top:10px}
+.hidden{display:none!important}
+#navigationPanel{border-color:var(--gold)}
+.nav-big{font-size:20px;font-weight:bold;color:var(--gold);line-height:1.35;margin:8px 0}
+.nav-meta{color:var(--muted);font-size:14px}
+.step-list{padding-left:22px;margin:12px 0 0}
+.step-list li{padding:8px 5px;color:#dce2ec;border-bottom:1px solid var(--line);line-height:1.4}
+.step-list li.current{color:var(--gold);font-weight:bold}
+.home-button{width:100%;margin-bottom:14px}
+footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}
+.leaflet-container{background:#18202b}
+@media(max-width:560px){main{width:94%;margin-top:14px}.panel{padding:15px}#map{height:260px}.searchbox button{width:100%}.actions button{flex:1}}
 </style>
 </head>
-
 <body>
-<header>
-  <div class="logo">CITYVOICE</div>
-  <p>Your city. Your voice. Everything nearby.</p>
-</header>
-
+<header><div class="logo">CITYVOICE</div><p>Your city. Your voice. Everything nearby.</p></header>
 <main>
-  <section class="panel" id="homePanel">
-    <button class="secondary home-button" id="homeButton">⌂ HOME / MAIN MENU</button>
-
-    <h2>What are you looking for?</h2>
-
-    <div class="searchbox">
-      <input id="searchInput"
-        placeholder="Try Shoprite, ATM, police station..."
-        autocomplete="off">
-      <button id="searchButton">SEARCH</button>
-    </div>
-
-    <div class="actions">
-      <button class="secondary" id="voiceButton">🎙 SPEAK</button>
-      <button class="secondary" id="locationButton">📍 USE MY LOCATION</button>
-    </div>
-
-    <div class="status" id="status">Getting your GPS location...</div>
-  </section>
-
-  <section class="panel">
-    <h2>Nearby results</h2>
-    <div id="results">
-      <p class="status">Your search results will appear here.</p>
-    </div>
-  </section>
+<section class="panel" id="homePanel">
+<button class="secondary home-button" id="homeButton">⌂ HOME / MAIN MENU</button>
+<h2>What are you looking for?</h2>
+<div class="searchbox">
+<input id="searchInput" placeholder="Try FNB, Shoprite, ATM, police station..." autocomplete="off">
+<button id="searchButton">SEARCH</button>
+</div>
+<div class="modebar" aria-label="Travel mode">
+<button class="active" id="driveMode" type="button">🚗 DRIVING</button>
+<button class="secondary" id="walkMode" type="button">🚶 WALKING</button>
+</div>
+<div class="actions">
+<button class="secondary" id="voiceButton">🎙 SPEAK</button>
+<button class="secondary" id="locationButton">📍 USE MY LOCATION</button>
+</div>
+<div class="status" id="status" role="status">Connecting to GPS. You can start typing while location loads.</div>
+</section>
+<section class="panel">
+<h2>Nearby map</h2>
+<div id="map"></div>
+<p class="status" id="mapStatus">Your location and search results will appear here.</p>
+</section>
+<section class="panel">
+<h2>Nearby results</h2>
+<div id="results"><p class="status">Your matching places will appear here.</p></div>
+</section>
+<section class="panel hidden" id="navigationPanel">
+<h2>CityVoice navigation</h2>
+<div class="nav-meta" id="routeSummary">Preparing your route...</div>
+<div class="nav-big" id="currentInstruction">Follow the route.</div>
+<div class="nav-meta" id="stepCounter"></div>
+<ol class="step-list" id="stepList"></ol>
+<div class="nav-actions">
+<button class="secondary" id="repeatButton">🔊 REPEAT</button>
+<button class="secondary" id="nextStepButton">NEXT INSTRUCTION</button>
+<button id="endNavigationButton">END NAVIGATION / HOME</button>
+</div>
+<p class="status" id="navigationStatus">Keep CityVoice open while following directions.</p>
+</section>
 </main>
-
 <footer>POWERED BY ZERO43 MEDIA · THE HOME OF BOXING</footer>
-
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-
 let coordinates = null;
 let latestPlaces = [];
 let recognition = null;
-let pendingPlace = null;
 let searchInProgress = false;
+let travelMode = "drive";
+let map = null;
+let userMarker = null;
+let resultLayer = null;
+let routeLayer = null;
+let watchId = null;
+let routeSteps = [];
+let currentStep = 0;
+let activeDestination = null;
 
-function status(message) {
-  $("status").textContent = message;
-}
-
-function speak(message, onFinished) {
-  if (!("speechSynthesis" in window)) {
-    if (onFinished) onFinished();
-    return;
-  }
-
+function setStatus(message){$("status").textContent=message}
+function speak(message){
+  if(!("speechSynthesis" in window))return;
   window.speechSynthesis.cancel();
-
-  const utterance = new SpeechSynthesisUtterance(message);
-  utterance.lang = "en-ZA";
-  utterance.rate = 1;
-
-  utterance.onend = () => {
-    if (onFinished) onFinished();
-  };
-
-  utterance.onerror = () => {
-    if (onFinished) onFinished();
-  };
-
+  const utterance=new SpeechSynthesisUtterance(message);
+  utterance.lang="en-ZA";
+  utterance.rate=1;
   window.speechSynthesis.speak(utterance);
 }
-
-function stopVoice() {
-  if (recognition) {
-    try { recognition.stop(); } catch (error) {}
-  }
-
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
+function stopVoice(){
+  if(recognition){try{recognition.stop()}catch(e){}}
+  if("speechSynthesis" in window)window.speechSynthesis.cancel();
 }
-
-function goHome() {
-  stopVoice();
-
-  pendingPlace = null;
-  latestPlaces = [];
-
-  $("searchInput").value = "";
-  $("results").innerHTML =
-    '<p class="status">Your search results will appear here.</p>';
-
-  status(
-    coordinates
-      ? "Main menu. GPS is still connected. What are you looking for?"
-      : "Main menu. Getting your GPS location..."
-  );
-
-  $("searchInput").focus();
+function initMap(){
+  if(!window.L){$("mapStatus").textContent="Map library could not load. Search and directions can still work.";return}
+  map=L.map("map",{zoomControl:true}).setView([-33.96,25.60],12);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    maxZoom:19,attribution:"© OpenStreetMap contributors"
+  }).addTo(map);
+  resultLayer=L.layerGroup().addTo(map);
 }
-
-function searchAgain() {
-  stopVoice();
-
-  pendingPlace = null;
-  latestPlaces = [];
-
-  $("searchInput").value = "";
-  $("results").innerHTML =
-    '<p class="status">Ready for your next search.</p>';
-
-  status("Ready for another search. What are you looking for?");
-  $("searchInput").focus();
+function updateUserMarker(){
+  if(!map||!coordinates)return;
+  const point=[coordinates.lat,coordinates.lon];
+  if(!userMarker){
+    userMarker=L.circleMarker(point,{radius:8,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Your current location");
+  }else userMarker.setLatLng(point);
 }
-
-function getLocation() {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error("GPS is not supported by this browser."));
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      position => {
-        coordinates = {
-          lat:position.coords.latitude,
-          lon:position.coords.longitude
-        };
-        resolve(coordinates);
-      },
-      error => reject(new Error(
-        "Please allow location access to find nearby places."
-      )),
-      {
-        enableHighAccuracy:true,
-        timeout:20000,
-        maximumAge:10000
-      }
-    );
+function setTravelMode(mode){
+  travelMode=mode;
+  $("driveMode").classList.toggle("active",mode==="drive");
+  $("walkMode").classList.toggle("active",mode==="walk");
+  $("driveMode").classList.toggle("secondary",mode!=="drive");
+  $("walkMode").classList.toggle("secondary",mode!=="walk");
+}
+function getLocation(options){
+  return new Promise((resolve,reject)=>{
+    if(!navigator.geolocation){reject(new Error("This browser does not support GPS."));return}
+    navigator.geolocation.getCurrentPosition(position=>{
+      coordinates={lat:position.coords.latitude,lon:position.coords.longitude};
+      updateUserMarker();
+      resolve(coordinates);
+    },()=>{
+      reject(new Error("Location is unavailable. Allow location access and check your device GPS."));
+    },options||{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
   });
 }
-
-function startLocationTracking() {
-  if (!navigator.geolocation) return;
-
-  navigator.geolocation.watchPosition(
-    position => {
-      coordinates = {
-        lat:position.coords.latitude,
-        lon:position.coords.longitude
-      };
-    },
-    error => console.log("GPS update:", error.message),
-    {
-      enableHighAccuracy:true,
-      maximumAge:5000,
-      timeout:20000
+function startLocationTracking(){
+  if(!navigator.geolocation||watchId!==null)return;
+  watchId=navigator.geolocation.watchPosition(position=>{
+    coordinates={lat:position.coords.latitude,lon:position.coords.longitude};
+    updateUserMarker();
+    if($("navigationPanel").classList.contains("hidden")===false){
+      $("navigationStatus").textContent="GPS updated. Your current position is shown on the map.";
     }
-  );
-}
-
-function getProperties(place) {
-  return place.properties || place;
-}
-
-function getPlaceName(place) {
-  const p = getProperties(place);
-  return p.name || p.address_line1 || "Unnamed place";
-}
-
-function getPlaceCoordinates(place) {
-  const p = getProperties(place);
-
-  const lat = p.lat ?? place.geometry?.coordinates?.[1];
-  const lon = p.lon ?? place.geometry?.coordinates?.[0];
-
-  if (
-    lat === undefined || lon === undefined ||
-    lat === null || lon === null ||
-    !Number.isFinite(Number(lat)) ||
-    !Number.isFinite(Number(lon))
-  ) return null;
-
-  return {lat:Number(lat), lon:Number(lon)};
-}
-
-function getPlaceDistance(place) {
-  const p = getProperties(place);
-  const distance = p.distance ?? place.distance;
-
-  if (distance === undefined || distance === null) return "";
-
-  const metres = Number(distance);
-  if (!Number.isFinite(metres)) return "";
-
-  return metres >= 1000
-    ? (metres / 1000).toFixed(1) + " kilometres"
-    : Math.round(metres) + " metres";
-}
-
-function getDirectionsUrl(place) {
-  const destination = getPlaceCoordinates(place);
-  if (!destination || !coordinates) return null;
-
-  const params = new URLSearchParams({
-    api:"1",
-    origin:coordinates.lat + "," + coordinates.lon,
-    destination:destination.lat + "," + destination.lon,
-    travelmode:"driving"
+  },error=>console.log("GPS update:",error.message),{
+    enableHighAccuracy:true,maximumAge:4000,timeout:20000
   });
-
-  return "https://www.google.com/maps/dir/?" + params.toString();
 }
-
-function startDirections(place) {
-  const url = getDirectionsUrl(place);
-
-  if (!url) {
-    status("I could not get the GPS coordinates for that destination.");
-    speak("Sorry, I cannot get the destination location.");
-    return;
-  }
-
-  status("Opening driving directions to " + getPlaceName(place) + "...");
-
-  window.location.href = url;
+function placeCoords(place){
+  const p=place.properties||place;
+  const coords=place.geometry&&place.geometry.coordinates;
+  const lat=p.lat!==undefined?p.lat:(coords&&coords[1]);
+  const lon=p.lon!==undefined?p.lon:(coords&&coords[0]);
+  if(lat===undefined||lon===undefined||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon)))return null;
+  return {lat:Number(lat),lon:Number(lon)};
 }
-
-function listenForDirectionsAnswer(place) {
-  const Recognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
-
-  if (!Recognition) {
-    status("Voice confirmation unavailable. Use the directions link.");
-    return;
-  }
-
-  recognition = new Recognition();
-  recognition.lang = "en-ZA";
-  recognition.continuous = false;
-  recognition.interimResults = false;
-
-  recognition.onstart = () => {
-    status("Listening. Say YES for directions or NO to stay here.");
-  };
-
-  recognition.onresult = event => {
-    const answer = event.results[0][0].transcript.toLowerCase().trim();
-
-    if (/\b(yes|yeah|yep|sure|okay|ok|go ahead|take me there|navigate|directions)\b/.test(answer)) {
-      pendingPlace = null;
-      status("Opening directions.");
-      startDirections(place);
-      return;
-    }
-
-    if (/\b(no|nope|not now|cancel|stay here)\b/.test(answer)) {
-      pendingPlace = null;
-      status("Okay. Staying on CityVoice.");
-      speak("Okay. Staying on CityVoice.");
-      return;
-    }
-
-    status("I did not understand. Please say yes or no.");
-    speak("Please say yes or no.", () => {
-      listenForDirectionsAnswer(place);
-    });
-  };
-
-  recognition.onerror = event => {
-    status("I could not hear your answer. You can use the directions link.");
-  };
-
-  try {
-    recognition.start();
-  } catch (error) {
-    status("Please try the voice confirmation again.");
-  }
+function placeName(place){
+  const p=place.properties||place;
+  return p.name||p.address_line1||"Unnamed place";
 }
-
-function askForDirections(place) {
-  pendingPlace = place;
-
-  const name = getPlaceName(place);
-  const distance = getPlaceDistance(place);
-
-  const distanceText = distance
-    ? " It is approximately " + distance + " away."
-    : "";
-
-  speak(
-    "I found " + name + " nearby." +
-    distanceText +
-    " Would you like driving directions? Say yes or no.",
-    () => listenForDirectionsAnswer(place)
-  );
+function placeAddress(place){
+  const p=place.properties||place;
+  return p.formatted||p.address_line2||"Address unavailable";
 }
-
-async function searchPlaces() {
-  if (searchInProgress) return;
-
-  const query = $("searchInput").value.trim();
-
-  if (!query) {
-    status("Please type or say what you are looking for.");
-    return;
+function distanceText(place){
+  const p=place.properties||place;
+  if(p.distance_text)return p.distance_text;
+  if(p.distance_meters!==undefined){
+    const m=Number(p.distance_meters);
+    return m>=1000?(m/1000).toFixed(1)+" km":Math.round(m)+" m";
   }
-
+  return "Distance unavailable";
+}
+function drawResults(places){
+  if(!map||!resultLayer)return;
+  resultLayer.clearLayers();
+  places.forEach((place,index)=>{
+    const c=placeCoords(place);
+    if(!c)return;
+    L.marker([c.lat,c.lon]).addTo(resultLayer).bindPopup((index+1)+". "+placeName(place));
+  });
+  const points=places.map(placeCoords).filter(Boolean).map(c=>[c.lat,c.lon]);
+  if(coordinates)points.push([coordinates.lat,coordinates.lon]);
+  if(points.length&&map)map.fitBounds(points,{padding:[25,25],maxZoom:15});
+}
+function clearRoute(){
+  if(routeLayer&&map){map.removeLayer(routeLayer);routeLayer=null}
+  routeSteps=[];currentStep=0;activeDestination=null;
+  $("navigationPanel").classList.add("hidden");
+}
+function showHome(){
   stopVoice();
-  pendingPlace = null;
-  searchInProgress = true;
-
-  $("results").innerHTML = "";
-  latestPlaces = [];
-
-  status("Finding nearby " + query + "...");
-
-  try {
-    if (!coordinates) await getLocation();
-
-    const params = new URLSearchParams({
-      q:query,
-      lat:coordinates.lat,
-      lon:coordinates.lon,
-      mode:"driving"
-    });
-
-    const response = await fetch("/api/places?" + params.toString());
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Search failed.");
+  clearRoute();
+  $("searchInput").value="";
+  $("results").innerHTML='<p class="status">Ready for your next search.</p>';
+  latestPlaces=[];
+  if(resultLayer)resultLayer.clearLayers();
+  setStatus(coordinates?"Main menu ready. GPS is connected. What are you looking for?":"Main menu ready. GPS is connecting.");
+  $("searchInput").focus();
+}
+function formatDuration(seconds){
+  const minutes=Math.max(1,Math.round(Number(seconds||0)/60));
+  if(minutes<60)return minutes+" min";
+  const hours=Math.floor(minutes/60);
+  return hours+" hr "+(minutes%60)+" min";
+}
+async function searchPlaces(){
+  if(searchInProgress)return;
+  const query=$("searchInput").value.trim();
+  if(!query){setStatus("Please type or say what you are looking for.");return}
+  stopVoice();
+  searchInProgress=true;
+  clearRoute();
+  $("results").innerHTML="";
+  setStatus("Finding matching "+query+" near you...");
+  try{
+    if(!coordinates){
+      try{await getLocation({enableHighAccuracy:false,timeout:10000,maximumAge:120000})}
+      catch(e){await getLocation({enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
     }
-
-    const places = data.features || data.results || [];
-
-    if (!places.length) {
-      $("results").textContent =
-        "No matching places found. Try another search.";
-
-      status("No matching places found.");
+    const params=new URLSearchParams({q:query,lat:coordinates.lat,lon:coordinates.lon,mode:travelMode});
+    const response=await fetch("/api/places?"+params.toString());
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Search failed.");
+    const places=data.features||[];
+    latestPlaces=places;
+    if(!places.length){
+      $("results").textContent="No matching places found nearby. Try a different spelling or search term.";
+      setStatus("No matching "+query+" found nearby.");
+      if(resultLayer)resultLayer.clearLayers();
       speak("I could not find matching places nearby.");
       return;
     }
-
-    latestPlaces = places;
-
-    places.forEach((place, index) => {
-      const properties = getProperties(place);
-      const name = getPlaceName(place);
-      const address =
-        properties.formatted ||
-        properties.address_line2 ||
-        "Address unavailable";
-
-      const distance = getPlaceDistance(place);
-
-      const card = document.createElement("div");
-      card.className = "result";
-
-      const heading = document.createElement("h3");
-      heading.textContent = (index + 1) + ". " + name;
-
-      const description = document.createElement("p");
-      description.textContent = address;
-
-      const distanceLine = document.createElement("p");
-      distanceLine.textContent = distance
-        ? "Distance: " + distance
-        : "Distance unavailable";
-
-      card.append(heading, description, distanceLine);
-
-      const directionsButton = document.createElement("button");
-      directionsButton.className = "secondary";
-      directionsButton.textContent = "GET DIRECTIONS";
-      directionsButton.addEventListener("click", () => {
-        startDirections(place);
-      });
-
-      card.appendChild(directionsButton);
-      $("results").appendChild(card);
+    places.forEach((place,index)=>{
+      const card=document.createElement("article");card.className="result";
+      const title=document.createElement("h3");title.textContent=(index+1)+". "+placeName(place);
+      const address=document.createElement("p");address.textContent=placeAddress(place);
+      const distance=document.createElement("p");distance.textContent="Distance: "+distanceText(place);
+      const button=document.createElement("button");button.textContent="START "+(travelMode==="walk"?"WALKING":"DRIVING")+" NAVIGATION";
+      button.addEventListener("click",()=>startNavigation(place));
+      card.append(title,address,distance,button);$("results").appendChild(card);
     });
-
-    status(places.length + " matching places found.");
-
-    const firstPlace = places[0];
-
-    speak(
-      places.length + " matching places found. The nearest is " +
-      getPlaceName(firstPlace) + ".",
-      () => askForDirections(firstPlace)
-    );
-
-  } catch (error) {
-    console.error(error);
-    status(error.message);
-    $("results").textContent = error.message;
-  } finally {
-    searchInProgress = false;
-  }
+    drawResults(places);
+    setStatus(places.length+" matching places found. Select a destination to start navigation.");
+    $("mapStatus").textContent="Showing your location and the matching nearby places.";
+    speak(places.length+" matching places found. The nearest is "+placeName(places[0])+".");
+  }catch(error){
+    console.error(error);setStatus(error.message);$("results").textContent=error.message;
+  }finally{searchInProgress=false}
 }
-
-function handleVoiceCommand(spokenText) {
-  const command = spokenText.toLowerCase().trim();
-
-  console.log("Voice command:", command);
-
-  if (
-    /\b(go home|home|main menu|go to the beginning|back to beginning|start again)\b/.test(command)
-  ) {
-    goHome();
-    speak("Returning to the main menu. What would you like to find?");
-    return;
-  }
-
-  if (
-    /\b(search again|another search|new search|clear search)\b/.test(command)
-  ) {
-    searchAgain();
-    speak("Ready for another search. What are you looking for?");
-    return;
-  }
-
-  if (
-    /\b(cancel|cancel directions|stop searching|stay here)\b/.test(command)
-  ) {
-    pendingPlace = null;
+function getStepText(step){
+  return step.instruction||step.text||step.transition_instruction||"Continue along the route";
+}
+function renderSteps(){
+  const list=$("stepList");list.innerHTML="";
+  routeSteps.forEach((step,index)=>{
+    const li=document.createElement("li");
+    li.textContent=getStepText(step);
+    if(index===currentStep)li.className="current";
+    list.appendChild(li);
+  });
+  const step=routeSteps[currentStep];
+  $("currentInstruction").textContent=step?getStepText(step):"You have reached your destination.";
+  $("stepCounter").textContent=routeSteps.length?"Instruction "+(currentStep+1)+" of "+routeSteps.length:"No turn instructions were returned.";
+  $("nextStepButton").disabled=currentStep>=routeSteps.length-1;
+}
+async function startNavigation(place){
+  const destination=placeCoords(place);
+  if(!destination){setStatus("The destination does not have usable GPS coordinates.");return}
+  try{
     stopVoice();
-    status("Cancelled. You are back at the search screen.");
-    speak("Cancelled. What would you like to find?");
-    return;
-  }
-
-  const optionMatch = command.match(/\boption\s+(one|two|three|1|2|3)\b/);
-
-  if (optionMatch && latestPlaces.length) {
-    const numbers = {
-      one:1, two:2, three:3,
-      "1":1, "2":2, "3":3
-    };
-
-    const index = numbers[optionMatch[1]] - 1;
-    const place = latestPlaces[index];
-
-    if (place) {
-      askForDirections(place);
-      return;
+    if(!coordinates)await getLocation({enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+    setStatus("Calculating your "+(travelMode==="walk"?"walking":"driving")+" route...");
+    const response=await fetch("/api/route",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({origin:coordinates,destination,mode:travelMode})
+    });
+    const route=await response.json();
+    if(!response.ok)throw new Error(route.error||"Could not calculate the route.");
+    activeDestination=place;
+    routeSteps=(route.legs||[]).flatMap(leg=>leg.steps||[]);
+    currentStep=0;
+    $("navigationPanel").classList.remove("hidden");
+    $("routeSummary").textContent=(travelMode==="walk"?"Walking":"Driving")+" · "+(route.distance>=1000?(route.distance/1000).toFixed(1)+" km":Math.round(route.distance||0)+" m")+" · about "+formatDuration(route.time);
+    renderSteps();
+    if(map&&route.geometry){
+      if(routeLayer)map.removeLayer(routeLayer);
+      let geometry=route.geometry;
+      if(Array.isArray(geometry)&&geometry.length&&Array.isArray(geometry[0])&&typeof geometry[0][0]==="number"){
+        geometry={type:"LineString",coordinates:geometry};
+      }
+      if(geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.9}}).addTo(map);
+      if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
     }
-  }
-
-  if (
-    pendingPlace &&
-    /\b(yes|yeah|yep|sure|go ahead|take me there|navigate)\b/.test(command)
-  ) {
-    const place = pendingPlace;
-    pendingPlace = null;
-    startDirections(place);
-    return;
-  }
-
-  if (
-    pendingPlace &&
-    /\b(no|nope|not now)\b/.test(command)
-  ) {
-    pendingPlace = null;
-    status("Okay. Staying on CityVoice.");
-    speak("Okay. Staying on CityVoice.");
-    return;
-  }
-
-  $("searchInput").value = spokenText;
-  searchPlaces();
-}
-
-function startVoiceRecognition() {
-  const Recognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
-
-  if (!Recognition) {
-    status("Voice recognition is not supported. Please use Chrome.");
-    return;
-  }
-
-  if (recognition) {
-    try { recognition.stop(); } catch (error) {}
-  }
-
-  recognition = new Recognition();
-  recognition.lang = "en-ZA";
-  recognition.continuous = false;
-  recognition.interimResults = false;
-
-  status("Listening. Speak your command now.");
-
-  recognition.onresult = event => {
-    const spokenText = event.results[0][0].transcript;
-    handleVoiceCommand(spokenText);
-  };
-
-  recognition.onerror = event => {
-    status("Microphone error: " + event.error + ". Check your permissions.");
-  };
-
-  recognition.onend = () => {
-    if ($("status").textContent === "Listening. Speak your command now.") {
-      status("Listening stopped.");
-    }
-  };
-
-  try {
-    recognition.start();
-  } catch (error) {
-    status("Could not start the microphone. Please try again.");
+    $("navigationStatus").textContent="Navigation is active. Keep CityVoice open and follow the instructions. GPS updates are enabled.";
+    setStatus("Route ready to "+placeName(place)+".");
+    speak("Route ready. "+getStepText(routeSteps[0]||{}));
+    $("navigationPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(error){
+    console.error(error);setStatus(error.message);$("navigationStatus").textContent=error.message;
   }
 }
-
-$("homeButton").addEventListener("click", goHome);
-$("searchButton").addEventListener("click", searchPlaces);
-$("voiceButton").addEventListener("click", startVoiceRecognition);
-
-$("searchInput").addEventListener("keydown", event => {
-  if (event.key === "Enter") searchPlaces();
+function repeatInstruction(){
+  const step=routeSteps[currentStep];
+  if(step)speak(getStepText(step));
+}
+function nextInstruction(){
+  if(currentStep<routeSteps.length-1){currentStep++;renderSteps();repeatInstruction()}
+}
+function startVoice(){
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition){setStatus("Voice recognition is not supported by this browser. Please use Chrome.");return}
+  stopVoice();recognition=new Recognition();recognition.lang="en-ZA";recognition.continuous=false;recognition.interimResults=false;
+  setStatus("Listening. Say a place, or say 'go home' or 'search again'.");
+  recognition.onresult=event=>{
+    const phrase=event.results[0][0].transcript.trim();
+    const command=phrase.toLowerCase();
+    if(/\b(go home|main menu|back to beginning|start again)\b/.test(command)){showHome();speak("Back at the main menu.");return}
+    if(/\b(search again|another search|new search|clear search)\b/.test(command)){showHome();speak("What would you like to search for?");return}
+    if(/\b(end navigation|stop navigation|cancel directions)\b/.test(command)){showHome();speak("Navigation ended. What would you like to find?");return}
+    if(/\b(repeat|say that again)\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
+    $("searchInput").value=phrase;searchPlaces();
+  };
+  recognition.onerror=event=>setStatus("Microphone error: "+event.error+". Check microphone permission and internet connection.");
+  recognition.onend=()=>{recognition=null};
+  try{recognition.start()}catch(e){setStatus("Could not start the microphone. Please try again.")}
+}
+$("homeButton").addEventListener("click",showHome);
+$("searchButton").addEventListener("click",searchPlaces);
+$("voiceButton").addEventListener("click",startVoice);
+$("locationButton").addEventListener("click",async()=>{
+  setStatus("Updating your GPS location...");
+  try{await getLocation({enableHighAccuracy:true,timeout:15000,maximumAge:30000});if(map)map.setView([coordinates.lat,coordinates.lon],15);setStatus("Your GPS location is ready.");}
+  catch(error){setStatus(error.message)}
 });
-
-$("locationButton").addEventListener("click", async () => {
-  status("Getting your GPS location...");
-
-  try {
-    await getLocation();
-    status("GPS location is ready.");
-    speak("Your GPS location is ready.");
-  } catch (error) {
-    status(error.message);
-  }
-});
-
-window.addEventListener("load", async () => {
+$("driveMode").addEventListener("click",()=>setTravelMode("drive"));
+$("walkMode").addEventListener("click",()=>setTravelMode("walk"));
+$("repeatButton").addEventListener("click",repeatInstruction);
+$("nextStepButton").addEventListener("click",nextInstruction);
+$("endNavigationButton").addEventListener("click",()=>{showHome();speak("Navigation ended. Back to the main menu.")});
+$("searchInput").addEventListener("keydown",event=>{if(event.key==="Enter")searchPlaces()});
+window.addEventListener("load",async()=>{
+  initMap();
   startLocationTracking();
-
-  try {
-    await getLocation();
-    status("GPS connected. CityVoice is ready.");
-    speak("GPS connected. CityVoice is ready.");
-  } catch (error) {
-    status(error.message);
-  }
+  try{
+    await getLocation({enableHighAccuracy:false,timeout:9000,maximumAge:120000});
+    setStatus("GPS connected. CityVoice is ready.");
+    if(map)map.setView([coordinates.lat,coordinates.lon],14);
+  }catch(error){setStatus("GPS is not ready yet. You can still type a search; CityVoice will request your location when needed.")}
 });
 </script>
 </body>
