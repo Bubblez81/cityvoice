@@ -7,7 +7,7 @@
 :root{--bg:#090b10;--panel:#121722;--panel2:#192131;--gold:#d6ad55;--muted:#a9b3c4;--line:#293346;--white:#f7f8fb}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px Arial,sans-serif}
 header{padding:22px 16px;text-align:center;border-bottom:1px solid var(--line)}header strong{color:var(--gold);font-size:26px;letter-spacing:1.5px}header p{color:var(--muted);margin:7px 0 0}
-main{width:min(1100px,94%);margin:22px auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+main{width:min(1100px,94%);margin:22px auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}.directory-folder{padding:0;overflow:hidden}.directory-folder>summary{list-style:none;cursor:pointer;padding:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--gold);font-weight:bold;font-size:17px}.directory-folder>summary::-webkit-details-marker{display:none}.directory-folder>summary::after{content:"+";font-size:22px;color:var(--gold)}.directory-folder[open]>summary::after{content:"−"}.directory-folder>summary small{color:var(--muted);font-size:12px;font-weight:normal;margin-left:auto}.folder-content{padding:0 18px 18px}.folder-section{padding:18px 0;border-top:1px solid var(--line)}.folder-section h2{margin-bottom:15px}
 h2{margin:0 0 15px;font-size:19px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
 label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}input,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px;color:white;font:14px Arial}
 textarea{min-height:75px;resize:vertical}.wide{grid-column:1/-1}.check{display:flex;align-items:center;gap:9px;color:var(--white);font-size:14px}.check input{width:auto}
@@ -18,7 +18,10 @@ button{background:var(--gold);border:0;border-radius:9px;padding:12px 16px;font-
 <body>
 <header><strong>CITYVOICE CONTROL</strong><p>Private business directory management · Powered by Zero43 Media</p></header>
 <main>
-<section class="panel"><h2 id="formTitle">Add a business or place</h2>
+<details class="panel directory-folder">
+<summary><span>Business Directory</span><small>All business records and management tools</small></summary>
+<div class="folder-content">
+<section class="folder-section"><h2 id="formTitle">Add a business or place</h2>
 <form id="businessForm"><input type="hidden" id="recordId">
 <div class="grid">
 <div><label for="name">Business / place name *</label><input id="name" required maxlength="180"></div>
@@ -42,7 +45,8 @@ button{background:var(--gold);border:0;border-radius:9px;padding:12px 16px;font-
 <div class="actions"><button type="submit" id="saveButton">Save business</button><button type="button" class="secondary" id="clearButton">Clear form</button></div>
 <p class="status" id="formStatus">Add a business, then publish it when you are ready for it to appear in public search.</p>
 </form></section>
-<section class="panel"><h2>Business directory</h2><p class="status">Edit, unpublish or permanently remove a record. Unpublished records are not shown in normal CityVoice search.</p><div id="businessList" class="status">Loading directory…</div></section>
+<section class="folder-section"><h2>Manage business records</h2><p class="status">Edit, unpublish or permanently remove a record. Unpublished records are not shown in normal CityVoice search.</p><div id="businessList" class="status">Loading directory…</div></section>
+</div></details>
 </main>
 <script>
 const adminPath=window.location.pathname.replace(/^\/+|\/+$/g,"");
