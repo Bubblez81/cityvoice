@@ -440,6 +440,8 @@ async function startNavigation(place){
       }
       if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.9}}).addTo(map);
       if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
+    }
+    if(map){
       if(destinationMarker)map.removeLayer(destinationMarker);
       destinationMarker=L.circleMarker([destination.lat,destination.lon],{radius:10,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Destination: "+destinationTitle);
     }
