@@ -346,7 +346,9 @@ app.get("/api/places", async (req, res) => {
             const normalizedTerm = normalize(term);
             return categoryWords.some(word => word === normalizedTerm || word === normalizedTerm + "s" || normalizedTerm === word + "s") || containsPhrase(categoryText, normalizedTerm);
           }) || match.categories.some(category => containsPhrase(categoryText, category.split(".").pop().replace(/_/g, " ")));
-          return manualCategoryMatch || match.terms.some(term => containsPhrase(haystack, term));
+          const wantsBeer = ["beer", "beers"].some(term => containsPhrase(q, term));
+          const isBarOrNightlifeCategory = ["bar", "pub", "tavern", "tarven", "nightlife", "night life", "nightclub"].some(term => containsPhrase(categoryText, term));
+          return manualCategoryMatch || (wantsBeer && isBarOrNightlifeCategory) || match.terms.some(term => containsPhrase(haystack, term));
         }).filter(row => validCoordinate(Number(row.latitude), Number(row.longitude))).map(row => {
           const distance = calculateDistance(lat, lon, Number(row.latitude), Number(row.longitude));
           return { type: "Feature", geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] }, properties: { name: row.name, brand: row.brand, categories: [row.category], formatted: [row.address, row.city, row.province].filter(Boolean).join(", "), address_line1: row.address || "", phone: row.phone || "", website: row.website || "", logo: row.logo_data ? ("/api/businesses/" + row.id + "/media/logo") : (row.logo_url || ""), image: row.image_data ? ("/api/businesses/" + row.id + "/media/photo") : (row.image_url || ""), description: row.description || "", distance_meters: Math.round(distance), distance_text: formatDistance(distance), source: "CityVoice Directory", directory_id: row.id } };
