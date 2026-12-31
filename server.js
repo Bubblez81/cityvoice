@@ -217,6 +217,12 @@ function normalizeSearchIntent(value) {
   ];
   for (const [pattern, intent] of wordAliases) query = query.replace(pattern, intent);
 
+  // Beer requests in any supported language mean the user wants a nearby
+  // place to drink: bars, pubs and taverns. Use one canonical search intent.
+  if (/\\b(?:beer|beers|bier|biere|ibhiya|iibhiya|ibhia)\\b/.test(query)) {
+    return "bar";
+  }
+
   return normalize(query);
 }
 
