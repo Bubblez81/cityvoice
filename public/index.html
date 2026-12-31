@@ -433,7 +433,7 @@ async function refreshActiveRoute(){
       if(routeLayer)map.removeLayer(routeLayer);
       let geometry=route.geometry;
       if(Array.isArray(geometry)&&geometry.length){const coords=geometry.map(point=>Array.isArray(point)?point:(point&&Number.isFinite(Number(point.lon))&&Number.isFinite(Number(point.lat))?[Number(point.lon),Number(point.lat)]:null)).filter(Boolean);if(coords.length>1)geometry={type:"LineString",coordinates:coords};}
-      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.95}}).addTo(map);
+      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#20d879",weight:7,opacity:.98,lineCap:"round",lineJoin:"round"}}).addTo(map);
     }
     renderSteps();lastRemainingDistance=null;updateNavigationProgress();
     $("navigationStatus").textContent="Route updated from your current GPS position.";
@@ -495,7 +495,7 @@ async function startNavigation(place){
         }).filter(Boolean);
         if(coords.length>1)geometry={type:"LineString",coordinates:coords};
       }
-      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.9}}).addTo(map);
+      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#20d879",weight:7,opacity:.98,lineCap:"round",lineJoin:"round"}}).addTo(map);
       if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
     }
     if(map){
