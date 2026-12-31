@@ -1,0 +1,20 @@
+{
+  "name": "cityvoice",
+  "version": "1.0.0",
+  "description": "CityVoice - Your city. Your voice. Everything nearby.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "cityvoice",
+    "local-search",
+    "navigation"
+  ],
+  "author": "Zero43 Media",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
