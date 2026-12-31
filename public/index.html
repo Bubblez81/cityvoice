@@ -212,8 +212,8 @@ function stopVoice(){
 function initMap(){
   if(!window.L){$("mapStatus").textContent="Map library could not load. Search and directions can still work.";return}
   map=L.map("map",{zoomControl:true}).setView([-33.96,25.60],12);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
-    maxZoom:20,attribution:"© OpenStreetMap contributors © CARTO"
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    maxZoom:19,attribution:"© OpenStreetMap contributors"
   }).addTo(map);
   resultLayer=L.layerGroup().addTo(map);
 }
