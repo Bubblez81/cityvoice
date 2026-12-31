@@ -197,7 +197,7 @@ function beginVoiceListening(mode){
     voiceBusy=true;
     try{instance.stop()}catch(e){}
     if(recognition===instance)recognition=null;
-    if(/\\b(thank you|thanks|cheers|okay thanks|ok thanks)\\b/.test(command)){
+    if(/\b(thank you|thanks|cheers|okay thanks|ok thanks)\b/.test(command)){
       if(mode==="confirm"){
         speak("You're welcome. Would you like me to start navigation? Please say yes or no.",()=>beginVoiceListening("confirm"));
       }else{
@@ -206,25 +206,25 @@ function beginVoiceListening(mode){
       return;
     }
     if(mode==="navigation"){
-      if(/\\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\\b/.test(command)){
+      if(/\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\b/.test(command)){
         showHome(true);
         speak("Navigation ended. You are back at the home page. What would you like to find?",()=>beginVoiceListening("search"));
         return;
       }
-      if(/\\b(repeat|say that again)\\b/.test(command)){repeatInstruction();return}
-      if(/\\b(next|next instruction)\\b/.test(command)){nextInstruction();return}
+      if(/\b(repeat|say that again)\b/.test(command)){repeatInstruction();return}
+      if(/\b(next|next instruction)\b/.test(command)){nextInstruction();return}
       speak("I am still navigating. Say return home to go back to the main menu.",()=>beginVoiceListening("navigation"));
       return;
     }
     if(mode==="confirm"){
       const place=awaitingNavigationConfirmation;
-      if(/\\b(yes|yeah|yep|sure|okay|ok|start|go ahead|please do)\\b/.test(command)){
+      if(/\b(yes|yeah|yep|sure|okay|ok|start|go ahead|please do)\b/.test(command)){
         awaitingNavigationConfirmation=null;
         if(place)startNavigation(place);
         else speak("Please tell me where you would like to go.",()=>beginVoiceListening("search"));
         return;
       }
-      if(/\\b(no|nope|not now|cancel|don't|do not)\\b/.test(command)){
+      if(/\b(no|nope|not now|cancel|don't|do not)\b/.test(command)){
         awaitingNavigationConfirmation=null;
         setStatus("Navigation cancelled. Listening for your next destination.");
         speak("Okay. Navigation cancelled. Tell me what place you would like to find next.",()=>beginVoiceListening("search"));
@@ -233,16 +233,16 @@ function beginVoiceListening(mode){
       speak("Sorry, I did not catch that. Please say yes to start navigation, or no to cancel.",()=>beginVoiceListening("confirm"));
       return;
     }
-    if(/\\b(go home|main menu|back to beginning|start again)\\b/.test(command)){
+    if(/\b(go home|main menu|back to beginning|start again)\b/.test(command)){
       showHome(true);speak("Back at the main menu. What would you like to find?",()=>beginVoiceListening("search"));return;
     }
-    if(/\\b(search again|another search|new search|clear search)\\b/.test(command)){
+    if(/\b(search again|another search|new search|clear search)\b/.test(command)){
       clearRoute();speak("What would you like to search for?",()=>beginVoiceListening("search"));return;
     }
-    if(/\\b(end navigation|stop navigation|cancel directions)\\b/.test(command)){
+    if(/\b(end navigation|stop navigation|cancel directions)\b/.test(command)){
       showHome(true);speak("Navigation ended. What would you like to find?",()=>beginVoiceListening("search"));return;
     }
-    if(/\\b(repeat|say that again)\\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
+    if(/\b(repeat|say that again)\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
     $("searchInput").value=phrase;
     searchPlaces();
   };
