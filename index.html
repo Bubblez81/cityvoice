@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b10">
+<meta name="description" content="CityVoice — a voice-first local discovery and navigation assistant.">
+<title>CityVoice — Your city, your voice</title>
+<style>
+:root{color-scheme:dark;--bg:#090b10;--panel:#121722;--panel2:#192131;--gold:#d6ad55;--muted:#a9b3c4;--line:#293346;--white:#f7f8fb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -15%,#263044 0,#090b10 42%);color:var(--white);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{width:min(760px,100%);margin:auto;padding:22px 18px 38px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 28px}
+.brand{font-weight:850;letter-spacing:.14em;font-size:1.12rem}.brand span{color:var(--gold)}
+.tag{font-size:.72rem;color:var(--muted);letter-spacing:.12em}
+.location{font-size:.78rem;color:var(--muted);text-align:right}
+.hero{text-align:center;padding:10px 8px 20px}
+.orb{height:112px;width:112px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;background:radial-gradient(circle,#34302a,#171b24 68%);border:1px solid #8c713d;box-shadow:0 0 42px #d6ad5522}
+.orb svg{width:48px;height:48px;stroke:var(--gold);fill:none;stroke-width:1.8}
+h1{font-size:clamp(2rem,8vw,3.2rem);line-height:1.05;margin:0 0 12px;letter-spacing:-.04em}
+h1 em{font-style:normal;color:var(--gold)}.welcome{color:#d6dce6;max-width:510px;margin:0 auto 20px}
+.status{color:var(--muted);font-size:.83rem;min-height:24px}
+.controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0 12px}
+button{border:0;border-radius:14px;padding:13px 18px;font:700 .96rem system-ui;cursor:pointer}
+.primary{background:var(--gold);color:#15120b;min-width:240px;font-size:1.25rem!important;padding:20px 26px!important;box-shadow:0 8px 24px #d6ad5525}
+.secondary{background:#202938;color:var(--white);border:1px solid #344156}
+button:disabled{opacity:.45;cursor:not-allowed}
+.panel{background:linear-gradient(145deg,#151c28,#10151e);border:1px solid var(--line);border-radius:20px;padding:18px;margin:18px 0}
+.panel h2{font-size:1rem;margin:0 0 10px}.transcript{min-height:50px;color:#e9edf5;font-size:1.04rem}
+.hint{font-size:.82rem;color:var(--muted);margin:8px 0 0}
+.examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{background:#202938;border:1px solid #344156;border-radius:16px;color:#dfe5ef;padding:16px 18px;font-size:1.05rem;flex:1;min-width:120px}
+.results{display:grid;gap:10px}.result{background:#192231;border:1px solid #303d50;border-radius:14px;padding:13px}
+.result strong{display:block}.result p{margin:4px 0 10px;color:var(--muted);font-size:.85rem}
+.result a{color:var(--gold);font-weight:700;text-decoration:none;margin-right:16px;font-size:.88rem}
+.foot{color:#8994a7;text-align:center;font-size:.75rem;padding:12px}
+select{background:#202938;color:white;border:1px solid #344156;border-radius:10px;padding:8px}
+@media(min-width:600px){main{padding-top:30px}.panel{padding:22px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="brand">CITY<span>VOICE</span></div><div class="tag">YOUR CITY. YOUR VOICE. YOUR WAY.</div></div><div class="location" id="location">Location not shared</div></header>
+<section class="hero">
+<div class="orb" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M18 12a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z"/><path d="M12 22v2a12 12 0 0 0 24 0v-2M24 36v7m-7 0h14"/></svg></div>
+<h1>Your city,<br><em>at your voice.</em></h1>
+<p class="welcome" id="welcome">Welcome to CityVoice. Your local assistant. How can I help you today?</p>
+<div class="status" id="status" aria-live="polite">Tap “Start talking” to begin. You can speak naturally.</div>
+<div class="controls">
+<button class="primary" id="listen">🎙 Start talking</button>
+<button class="secondary" id="stop" disabled>Stop</button>
+</div>
+</section>
+<section class="panel">
+<h2>What I heard</h2>
+<div class="transcript" id="transcript">Your spoken request will appear here.</div>
+<p class="hint">Try asking for a nearby place, directions, tomorrow’s weather, shopping specials or things to do.</p>
+<div class="examples">
+<button class="chip" data-say="Directions to the nearest airport">✈ Airport</button>
+<button class="chip" data-say="What is the weather tomorrow?">☀ Tomorrow’s weather</button>
+<button class="chip" data-say="Find a restaurant">🍽 Where to eat</button>
+</div>
+</section>
+<section class="panel">
+<h2>Results</h2>
+<div class="results" id="results"><div class="hint">Your results will appear here after you ask a question.</div></div>
+</section>
+<section class="panel">
+<h2>Assistant language</h2>
+<select id="language" aria-label="Assistant language">
+<option value="en-ZA">English (South Africa)</option>
+<option value="xh-ZA">isiXhosa</option>
+<option value="zu-ZA">isiZulu</option>
+<option value="af-ZA">Afrikaans</option>
+</select>
+<p class="hint">Voice availability depends on the browser and installed phone voices. English is the most widely supported starting option.</p>
+</section>
+<div class="foot">CityVoice prototype · Uses your location only after you allow it. Check destination details before travelling.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null, busy=false, userCoords=null;
+const TOWNS={
+ gqeberha:{name:'Gqeberha',airport:'Chief Dawid Stuurman International Airport, Gqeberha',lat:-33.9608,lon:25.6022,ranks:{central:'Gqeberha Central taxi rank',korsten:'Korsten taxi rank'}},
+ eastlondon:{name:'East London',airport:'East London Airport',lat:-33.0153,lon:27.9116,ranks:{central:'East London Central taxi rank'}},
+ mdantsane:{name:'Mdantsane',airport:'East London Airport',lat:-32.9500,lon:27.7667,ranks:{central:'Mdantsane taxi rank'}},
+ kirkwood:{name:'Kirkwood',airport:'Gqeberha airport',lat:-33.4000,lon:25.4333,ranks:{central:'Kirkwood taxi rank'}},
+ qonce:{name:'Qonce',airport:'East London Airport',lat:-32.8833,lon:27.3833,ranks:{central:'Qonce taxi rank'}}
+};
+const params=new URLSearchParams(location.search);
+const townKey=(params.get('town')||'').toLowerCase();
+const rankKey=(params.get('rank')||'central').toLowerCase();
+const TOWN=TOWNS[townKey]||null;
+const RANK_NAME=TOWN?(TOWN.ranks[rankKey]||TOWN.name+' taxi rank'):null;
+if(TOWN){userCoords={lat:TOWN.lat,lon:TOWN.lon};}
+
+const lang=()=>$('language').value;
+function speak(message){
+  if(!('speechSynthesis'in window)){ $('status').textContent='Speech playback is not supported on this browser.'; return; }
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(message); u.lang=lang(); u.rate=0.96;
+  const voices=speechSynthesis.getVoices(); const match=voices.find(v=>v.lang.toLowerCase()===lang().toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(lang().slice(0,2)));
+  if(match)u.voice=match;
+  speechSynthesis.speak(u);
+}
+function setStatus(s){$('status').textContent=s}
+function getLocation(){
+ return new Promise(resolve=>{
+  if(!navigator.geolocation){
+   $('location').textContent='GPS is not supported by this browser';
+   resolve(null);
+   return;
+  }
+
+  $('location').textContent='Finding your location...';
+
+  navigator.geolocation.getCurrentPosition(
+   position=>{
+    userCoords={
+     lat:position.coords.latitude,
+     lon:position.coords.longitude
+    };
+
+    $('location').textContent='Your location is ready';
+    resolve(userCoords);
+   },
+   error=>{
+    userCoords=null;
+
+    if(error.code===1){
+     $('location').textContent='Location permission denied';
+    }else if(error.code===2){
+     $('location').textContent='Location unavailable';
+    }else{
+     $('location').textContent='Location request timed out';
+    }
+
+    resolve(null);
+   },
+   {
+    enableHighAccuracy:true,
+    timeout:20000,
+    maximumAge:0
+   }
+  );
+ });
+}function mapsUrl(query, directions=false){
+ const dest=encodeURIComponent(query);
+ if(directions && userCoords)return `https://www.google.com/maps/dir/?api=1&origin=${userCoords.lat},${userCoords.lon}&destination=${dest}&travelmode=driving`;
+ return `https://www.google.com/maps/search/?api=1&query=${dest}`;
+}
+function card(title,detail,links){
+ const el=document.createElement('div');el.className='result';
+ const strong=document.createElement('strong');strong.textContent=title;el.appendChild(strong);
+ const p=document.createElement('p');p.textContent=detail;el.appendChild(p);
+ links.forEach(([label,url])=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=label;el.appendChild(a)});
+ $('results').appendChild(el);
+}
+function clearResults(){ $('results').innerHTML=''; }
+async function weatherTomorrow(){
+ try{
+  const c=await getLocation(); if(!c){card('Location needed','Allow location access to get a local forecast.',[['Find weather manually','https://www.google.com/search?q=weather+tomorrow+near+me']]);speak('Please allow location access, or search for your local weather manually.');return}
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=2`;
+  const r=await fetch(url);if(!r.ok)throw Error('weather');const d=await r.json();const i=1;
+  const max=Math.round(d.daily.temperature_2m_max[i]),min=Math.round(d.daily.temperature_2m_min[i]),rain=d.daily.precipitation_probability_max[i];
+  const msg=`Tomorrow, the forecast is a high of ${max} degrees and a low of ${min} degrees Celsius, with a ${rain} percent chance of precipitation.`;
+  card('Tomorrow’s local forecast',msg,[['Open detailed forecast','https://www.google.com/search?q=weather+tomorrow']]);speak(msg);
+ }catch(e){card('Weather forecast','I could not retrieve the forecast right now.',[['Check current forecast','https://www.google.com/search?q=weather+tomorrow+near+me']]);speak('I could not retrieve the weather right now. Please check the forecast link.')}
+}
+async function handle(text){
+ const q=text.toLowerCase().trim();
+ $('transcript').textContent=text;
+ clearResults();
+
+ // WEATHER
+ if(/weather|forecast|temperature|rain tomorrow|tomorrow.*(rain|weather)/.test(q)){
+  await weatherTomorrow();
+  return;
+ }
+
+ // SHOPPING SPECIALS
+ if(/special|on sale|promotion|price of|cost of|meat|beef|chicken|lamb|pork|groceries/.test(q)){
+  const retailer=/checkers/.test(q)?'Checkers':'Shoprite';
+  const query=encodeURIComponent(`${retailer} South Africa latest specials catalogue`);
+  card(`${retailer} specials`,
+   'Check current advertised specials and prices.',
+   [['Search current specials',`https://www.google.com/search?q=${query}`],
+    ['Shoprite website','https://www.shoprite.co.za/'],
+    ['Checkers website','https://www.checkers.co.za/']]);
+  speak(`Here are the latest search options for ${retailer} specials.`);
+  return;
+ }
+
+ // ACTIVITIES
+ if(/what can i do|things to do|events|happening|entertainment/.test(q)){
+  const c=await getLocation();
+  if(!c){speak('Please allow location access so I can find activities near you.');return;}
+  card('Activities near you','Explore local activities and events.',
+   [['Find events',`https://www.google.com/search?q=${encodeURIComponent('events near '+c.lat+','+c.lon)}`],
+    ['Explore nearby places',mapsUrl('things to do near me')]]);
+  speak('Here are activities and events near your location.');
+  return;
+ }
+
+ // NEARBY PLACE SEARCH
+ let category='';
+ let name='';
+
+ if(/police|police station|saps/.test(q)) category='service.police';
+ else if(/fire station|fire brigade/.test(q)) category='service.fire_station';
+ else if(/ambulance/.test(q)) category='service.ambulance_station';
+ else if(/clinic|doctor|medical practice/.test(q)) category='healthcare.clinic_or_praxis';
+ else if(/hospital/.test(q)) category='healthcare.hospital';
+ else if(/pharmacy|chemist/.test(q)) category='healthcare.pharmacy';
+ else if(/mechanic|car repair|vehicle repair|broken down|breakdown/.test(q)) category='service.vehicle.repair';
+ else if(/tyre|tire|flat wheel/.test(q)) {category='service.vehicle.repair';name='tyre';}
+ else if(/petrol|fuel station|gas station/.test(q)) category='service.vehicle.fuel';
+ else if(/electrician|electrical repair/.test(q)) category='service.electrician';
+ else if(/taxi rank|taxi station/.test(q)) category='service.taxi';
+ else if(/bus stop|bus station/.test(q)) category='public_transport.bus';
+ else if(/train station|railway/.test(q)) category='public_transport.train';
+ else if(/hotel|guesthouse|b&b|lodge/.test(q)) category='accommodation';
+ else if(/restaurant|food|eat|takeaway/.test(q)) category='catering.restaurant';
+ else if(/coffee|cafe/.test(q)) category='catering.cafe';
+ else if(/bar|pub/.test(q)) category='catering.bar';
+ else if(/supermarket|grocery|groceries|shoprite|checkers|boxer|spar|pep/.test(q)){
+  category='commercial.supermarket';
+  if(/pep/.test(q)) {category='commercial';name='PEP';}
+  else if(/shoprite/.test(q)) name='Shoprite';
+  else if(/checkers/.test(q)) name='Checkers';
+  else if(/boxer/.test(q)) name='Boxer';
+  else if(/spar/.test(q)) name='SPAR';
+ }
+ else if(/shopping mall|shopping centre|mall/.test(q)) category='commercial.shopping_mall';
+ else if(/atm/.test(q)) category='service.financial.atm';
+ else if(/bank|tymebank|capitec|fnb|standard bank|nedbank|absa/.test(q)) category='service.financial.bank';
+ else if(/post office/.test(q)) category='service.post.office';
+ else if(/salon|hairdresser|barber/.test(q)) category='service.beauty.hairdresser';
+ else if(/gym|fitness/.test(q)) category='sport';
+ else if(/park|playground/.test(q)) category='leisure.park';
+ else if(/airport/.test(q)) category='airport';
+ else if(/school|college/.test(q)) category='education';
+
+ if(!category){
+  card('CityVoice','I can search for clinics, police stations, shops, mechanics, transport, restaurants and many other places.',
+   [['Search on Google Maps',mapsUrl(text)]]);
+  speak('Please tell me which place you want to find.');
+  return;
+ }
+
+ const coords=await getLocation();
+
+ if(!coords){
+  speak('I need your location to find nearby places. Please allow location access and try again.');
+  return;
+ }
+
+ // TEMPORARY SEARCH LINK
+ // Next step will connect this to Geoapify Places API.
+ const searchText=name?name:category.replace(/\./g,' ');
+ const url=`https://www.google.com/maps/search/${encodeURIComponent(searchText)}/@${coords.lat},${coords.lon},14z`;
+
+ card('Searching near you',
+  `Searching for ${name||category.replace(/\./g,' ')} around your current GPS location.`,
+  [['View nearby results on Google Maps',url]]);
+
+ speak(`I am searching for ${name||category.replace(/\./g,' ')} near your current location.`);
+}let keepListening=false;
+
+function startListening(){
+ if(!SpeechRecognition){
+  setStatus('Speech recognition is not supported. Try Chrome.');
+  speak('Voice input is not supported in this browser.');
+  return;
+ }
+
+ keepListening=true;
+
+ if(busy)return;
+
+ recognition=new SpeechRecognition();
+ recognition.lang=lang();
+ recognition.interimResults=false;
+ recognition.maxAlternatives=1;
+ recognition.continuous=false;
+
+ recognition.onstart=()=>{
+  busy=true;
+  $('listen').disabled=true;
+  $('stop').disabled=false;
+  setStatus('Listening… speak now.');
+ };
+
+ recognition.onresult=e=>{
+  const t=e.results[0][0].transcript;
+  handle(t);
+ };
+
+ recognition.onerror=e=>{
+  if(e.error==='not-allowed'){
+   keepListening=false;
+   setStatus('Microphone permission was blocked.');
+   speak('Please allow microphone access.');
+  }else{
+   setStatus('I could not hear that clearly. Try again.');
+  }
+ };
+
+ recognition.onend=()=>{
+  busy=false;
+  $('listen').disabled=false;
+
+  if(keepListening){
+   setStatus('Preparing to listen again…');
+   setTimeout(()=>{
+    if(keepListening)startListening();
+   },900);
+  }else{
+   $('stop').disabled=true;
+   setStatus('Tap Start talking when you are ready.');
+  }
+ };
+
+ try{
+  recognition.start();
+ }catch(error){
+  busy=false;
+  setStatus('Could not start listening. Please try again.');
+ }
+}
+$('listen').addEventListener('click',startListening);
+$('stop').addEventListener('click',()=>{
+ keepListening=false;
+ if(recognition)recognition.stop();
+ speechSynthesis.cancel();
+ $('listen').disabled=false;
+ $('stop').disabled=true;
+ setStatus('Stopped. Tap Start talking when you are ready.');
+});document.querySelectorAll('[data-say]').forEach(b=>b.addEventListener('click',()=>handle(b.dataset.say)));
+window.addEventListener('load',()=>{
+ if(TOWN){$('welcome').textContent='Welcome to '+TOWN.name+'. You are at '+RANK_NAME+'. Tap the big button and ask me anything.';$('location').textContent=RANK_NAME;}
+ setTimeout(()=>speak(TOWN?('Welcome to '+TOWN.name+'. Tap the big button and ask me anything.'):'Welcome to CityVoice. Your local assistant. How can I help you today?'),450)});
+</script>
+</body>
+</html>
