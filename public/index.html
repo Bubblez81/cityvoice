@@ -279,8 +279,7 @@ function handleNearbyVoiceCommand(command, mode){
     const index=nearbySelectionIndex(text,mode);
     if(index>=0&&index<latestPlaces.length){
       const place=latestPlaces[index];
-      awaitingNavigationConfirmation=null;
-      speak("Changing destination to "+placeName(place)+". Starting navigation.",()=>startNavigation(place));
+      askNavigationConfirmation(place);
       return true;
     }
     if(mode==="choose"){
@@ -591,15 +590,19 @@ async function searchPlaces(){
       const distance=document.createElement("p");distance.textContent="Distance: "+distanceText(place);
       card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label","Navigate to "+placeName(place));
       card.style.cursor="pointer";
-      card.addEventListener("click",()=>{awaitingNavigationConfirmation=null;startNavigation(place)});
-      card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();awaitingNavigationConfirmation=null;startNavigation(place)}});
+      card.addEventListener("click",()=>askNavigationConfirmation(place));
+      card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();askNavigationConfirmation(place)}});
       const hint=document.createElement("p");hint.textContent="Select to navigate here, or ask CityVoice for another nearby option.";hint.style.color="var(--gold)";
       card.append(title,address,distance,hint);$("results").appendChild(card);
     });
     drawResults(places);
-    setStatus(places.length+" matching places found. Asking whether to start navigation to the nearest result.");
-    $("mapStatus").textContent="Showing your location and the matching nearby places.";
-    askNavigationConfirmation(places[0]);
+    lastAlternativeIndexes=places.map((place,index)=>index);
+    setStatus(places.length+" matching places found. Choose your destination before navigation starts.");
+    $("mapStatus").textContent="Showing your location and all matching nearby places.";
+    const choices=places.slice(0,10).map((place,index)=>(index+1)+". "+placeName(place)+", "+distanceText(place)).join(". ");
+    const prompt="I found "+places.length+" nearby matches for "+query+". Here are your choices: "+choices+". Which place would you like to go to? Say its number or name.";
+    if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("choose"));
+    else speak(prompt+" Tap a result to choose it.");
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
     if(voiceSessionActive)speak("I could not complete that search. Tell me another place to search for.",()=>{if(voiceSessionActive)beginVoiceListening("search")});
