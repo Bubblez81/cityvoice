@@ -553,8 +553,8 @@ async function refreshActiveRoute(){
       if(Array.isArray(geometry)&&geometry.length){const coords=geometry.map(point=>Array.isArray(point)?point:(point&&Number.isFinite(Number(point.lon))&&Number.isFinite(Number(point.lat))?[Number(point.lon),Number(point.lat)]:null)).filter(Boolean);if(coords.length>1)geometry={type:"LineString",coordinates:coords};}
       if(geometry&&geometry.type){
          routeLayer=L.layerGroup().addTo(map);
-         L.geoJSON(geometry,{style:{color:"#087ed0",weight:14,opacity:.95,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
-         L.geoJSON(geometry,{style:{color:"#20e879",weight:7,opacity:1,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+         L.geoJSON(geometry,{style:{color:"#eaf5ff",weight:13,opacity:.96,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+         L.geoJSON(geometry,{style:{color:"#168cff",weight:8,opacity:1,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
        }
     }
     renderSteps();lastRemainingDistance=null;updateNavigationProgress();
@@ -622,8 +622,8 @@ async function startNavigation(place){
       }
       if(geometry&&geometry.type){
          routeLayer=L.layerGroup().addTo(map);
-         L.geoJSON(geometry,{style:{color:"#087ed0",weight:14,opacity:.95,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
-         L.geoJSON(geometry,{style:{color:"#20e879",weight:7,opacity:1,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+         L.geoJSON(geometry,{style:{color:"#eaf5ff",weight:13,opacity:.96,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+         L.geoJSON(geometry,{style:{color:"#168cff",weight:8,opacity:1,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
        }
       if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
     }
