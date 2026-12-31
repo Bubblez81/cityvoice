@@ -98,12 +98,12 @@ app.put("/api/admin/businesses/:id/media", async (req, res) => {
     directoryReady();
     const type = req.body && req.body.type;
     const dataUrl = String(req.body && req.body.data || "");
-    const match = dataUrl.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+    const match = dataUrl.match(new RegExp("^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$"));
     if (!["logo", "photo"].includes(type) || !match) return res.status(400).json({ error: "Choose a PNG, JPG/JPEG or WEBP image." });
     const buffer = Buffer.from(match[2], "base64");
     if (!buffer.length || buffer.length > 5 * 1024 * 1024) return res.status(400).json({ error: "Each image must be 5 MB or smaller." });
     const column = type === "logo" ? "logo" : "image";
-    const saved = await directoryPool.query("UPDATE business_directory SET " + column + "_data = $1, " + column + "_mime = $2, updated_at = NOW() WHERE id = $3 RETURNING id", [buffer, match[1], req.params.id]);
+    const saved = await directoryPool.query("UPDATE business_directory SET " + column + "_data = $1, " + column + "_mime = $2, updated_at = NOW() WHERE id = $3 RETURNING id", [buffer, "image/" + match[1], req.params.id]);
     if (!saved.rowCount) return res.status(404).json({ error: "Business not found." });
     res.json({ uploaded: true, type });
   } catch (error) { res.status(503).json({ error: error.message }); }
