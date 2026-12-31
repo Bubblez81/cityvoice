@@ -149,6 +149,17 @@ function beginVoiceListening(mode){
     const phrase=event.results[0][0].transcript.trim();
     const command=phrase.toLowerCase();
     recognition=null;
+    if(mode==="navigation"){
+      if(/\\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\\b/.test(command)){
+        showHome();
+        speak("Navigation ended. You are back at the home page. What would you like to find?");
+        return;
+      }
+      if(/\\b(repeat|say that again)\\b/.test(command)){repeatInstruction();return}
+      if(/\\b(next|next instruction)\\b/.test(command)){nextInstruction();return}
+      speak("I am still navigating. Say return home to go back to the main menu.",()=>beginVoiceListening("navigation"));
+      return;
+    }
     if(mode==="confirm"){
       const place=awaitingNavigationConfirmation;
       if(/\b(yes|yeah|yep|sure|okay|ok|start|go ahead|please do)\b/.test(command)){
@@ -187,6 +198,11 @@ function askNavigationConfirmation(place){
   setStatus("Waiting for your voice confirmation to navigate to "+placeName(place)+".");
   if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("confirm"));
   else speak(prompt+" To answer by voice, tap the microphone and say yes or no.");
+}
+function speakNavigation(message){
+  speak(message,()=>{
+    if(voiceSessionActive&&!$("navigationPanel").classList.contains("hidden"))beginVoiceListening("navigation");
+  });
 }
 function stopVoice(){
   voiceSessionActive=false;
@@ -404,14 +420,14 @@ function updateNavigationProgress(){
   if(routeSteps.length&&stepIndex>currentStep){
     currentStep=stepIndex;renderSteps();
     const now=Date.now();
-    if(now-lastProgressSpeakAt>3500){speak(getStepText(routeSteps[currentStep]));lastProgressSpeakAt=now}
+    if(now-lastProgressSpeakAt>3500){speakNavigation(getStepText(routeSteps[currentStep]));lastProgressSpeakAt=now}
   }
   if(remaining<25){
     $("remainingDistance").textContent="Arrived";
     $("remainingTime").textContent="0 min";
     $("currentInstruction").textContent="You have reached your destination.";
     $("navigationStatus").textContent="You have arrived at "+placeName(activeDestination)+".";
-    speak("You have arrived at "+placeName(activeDestination)+".");
+    speakNavigation("You have arrived at "+placeName(activeDestination)+". You can say return home when you are ready.");
     activeDestination=null;
     return;
   }
@@ -437,7 +453,7 @@ async function refreshActiveRoute(){
     }
     renderSteps();lastRemainingDistance=null;updateNavigationProgress();
     $("navigationStatus").textContent="Route updated from your current GPS position.";
-    speak("Route updated. "+getStepText(routeSteps[0]||{}));
+    speakNavigation("Route updated. "+getStepText(routeSteps[0]||{}));
   }catch(error){$("navigationStatus").textContent="GPS is tracking you, but route update failed. "+error.message}
 }
 function renderSteps(){
@@ -457,7 +473,6 @@ async function startNavigation(place){
   const destination=placeCoords(place);
   if(!destination){setStatus("The destination does not have usable GPS coordinates.");return}
   try{
-    stopVoice();
     if(!coordinates)await getLocation({enableHighAccuracy:true,timeout:15000,maximumAge:30000});
     setStatus("Calculating your "+(travelMode==="walk"?"walking":"driving")+" route...");
     const response=await fetch("/api/route",{
@@ -506,7 +521,8 @@ async function startNavigation(place){
     if(map&&userMarker){map.setView([coordinates.lat,coordinates.lon],17,{animate:true});}
     $("navigationStatus").textContent="Live GPS navigation is active. Your position and remaining distance update as you move.";
     setStatus("Live navigation to "+placeName(place)+" is active.");
-    speak("Navigating to "+placeName(place)+". "+getStepText(routeSteps[0]||{}));
+    if(voiceSessionActive)speakNavigation("Navigating to "+placeName(place)+". "+getStepText(routeSteps[0]||{}));
+    else speak("Navigating to "+placeName(place)+". "+getStepText(routeSteps[0]||{}));
     if(map)setTimeout(()=>map.invalidateSize(),180);
   }catch(error){
     console.error(error);setStatus(error.message);$("navigationStatus").textContent=error.message;
