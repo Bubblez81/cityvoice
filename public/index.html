@@ -141,7 +141,7 @@ function updateUserMarker(){
   if(!userMarker){
     userMarker=L.circleMarker(point,{radius:8,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Your current location");
   }else userMarker.setLatLng(point);
-  if(activeDestination && !$("navigationPanel").classList.contains("hidden")) updateNavigationProgress();
+  if(activeDestination && !$("navigationPanel").classList.contains("hidden")){\n    updateNavigationProgress();\n    map.setView(point,Math.max(map.getZoom(),16),{animate:true,duration:.45});\n  }
 }
 function setTravelMode(mode){
   travelMode=mode;
@@ -396,7 +396,7 @@ async function startNavigation(place){
     $("destinationName").textContent=destinationTitle;
     $("destinationAddress").textContent=placeAddress(place);
     const logoUrl=destinationProps.logo||destinationProps.datasource?.raw?.logo||"";
-    const mark=$("destinationMark");mark.textContent=destinationTitle.split(/\\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("").toUpperCase()||"GO";
+    const mark=$("destinationMark");mark.textContent=destinationTitle.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("").toUpperCase()||"GO";
     if(logoUrl){mark.textContent="";mark.style.backgroundImage="url(\""+String(logoUrl).replace(/[\"\\\\]/g,"")+"\")";mark.style.backgroundSize="cover";mark.style.backgroundPosition="center"}
     else {mark.style.backgroundImage="none"}
     currentStep=0;
