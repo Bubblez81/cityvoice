@@ -362,14 +362,23 @@ app.get("/api/places", async (req, res) => {
           }) || match.categories.some(category =>
             containsPhrase(categoryText, category.split(".").pop().replace(/_/g, " "))
           );
-          const wantsBeer = ["beer", "beers", "bier", "biere", "ibhiya", "iibhiya", "ibhia"].some(term =>
-            containsPhrase(q, term)
+          // Treat common South African bar-category labels as one searchable
+          // category family, even when the saved category uses a different synonym.
+          const barCategoryWords = ["bar", "bars", "pub", "pubs", "tavern", "taverns", "tarven", "tarvens", "nightlife", "night life", "nightclub", "nightclubs", "beer", "bier", "ibhiya"];
+          const isBarSearch = match.words.some(word => barCategoryWords.includes(word)) ||
+            match.terms.some(term => barCategoryWords.includes(term));
+          const isBarOrNightlifeCategory = barCategoryWords.some(term =>
+            containsPhrase(categoryText, term)
           );
-          const isBarOrNightlifeCategory = ["bar", "pub", "tavern", "tarven", "nightlife", "night life", "nightclub"].some(term =>
+          const isShopSearch = ["shop", "shops", "spaza", "spaza shop", "spaza shops", "tuck shop", "convenience store"].some(term =>
+            match.words.includes(term) || match.terms.includes(term)
+          );
+          const isShopCategory = ["shop", "spaza", "tuck shop", "convenience store"].some(term =>
             containsPhrase(categoryText, term)
           );
           return manualCategoryMatch ||
-            (wantsBeer && isBarOrNightlifeCategory) ||
+            (isBarSearch && isBarOrNightlifeCategory) ||
+            (isShopSearch && isShopCategory) ||
             match.terms.some(term => containsPhrase(haystack, term));
         }).filter(row =>
           validCoordinate(Number(row.latitude), Number(row.longitude))
