@@ -219,7 +219,7 @@ function normalizeSearchIntent(value) {
 
   // Beer requests in any supported language mean the user wants a nearby
   // place to drink: bars, pubs and taverns. Use one canonical search intent.
-  if (/\\b(?:beer|beers|bier|biere|ibhiya|iibhiya|ibhia)\\b/.test(query)) {
+  if (/\b(?:beer|beers|bier|biere|ibhiya|iibhiya|ibhia)\b/.test(query)) {
     return "bar";
   }
 
@@ -253,10 +253,6 @@ function validCoordinate(lat, lon) {
 
 app.get("/api/places", async (req, res) => {
   try {
-    if (!API_KEY) {
-      return res.status(500).json({ error: "Geoapify API key is missing in the hosting environment." });
-    }
-
     const originalQuery = String(req.query.q || "").trim();
     const q = normalizeSearchIntent(originalQuery);
     const lat = Number(req.query.lat);
@@ -277,7 +273,12 @@ app.get("/api/places", async (req, res) => {
     const categories = brandSearch ? broadBrandCategories.join(",") : match.categories.join(",");
     const radius = 15000; // Keep place discovery consistent in walking and driving modes; route mode still controls directions.
 
-    const params = new URLSearchParams({
+    if (API_KEY) {
+      try {
+        let results = [];
+    if (API_KEY) {
+      try {
+        const params = new URLSearchParams({
       categories,
       filter: "circle:" + lon + "," + lat + "," + radius,
       bias: "proximity:" + lon + "," + lat,
@@ -286,17 +287,15 @@ app.get("/api/places", async (req, res) => {
       apiKey: API_KEY
     });
 
-    const response = await fetch("https://api.geoapify.com/v2/places?" + params.toString(), {
+        const response = await fetch("https://api.geoapify.com/v2/places?" + params.toString(), {
       signal: AbortSignal.timeout(15000)
     });
-    const data = await response.json();
+        const data = await response.json();
 
-    if (!response.ok) {
-      console.error("Geoapify places error:", response.status, data);
-      return res.status(502).json({ error: "The nearby search provider could not complete the search. Please try again." });
-    }
-
-    const results = (data.features || []).map(place => {
+        if (!response.ok) {
+          console.error("Geoapify places error:", response.status, data);
+        } else {
+          results = (data.features || []).map(place => {
       const p = place.properties || {};
       const coords = place.geometry && place.geometry.coordinates || [];
       const placeLon = Number(coords[0]);
@@ -334,9 +333,14 @@ app.get("/api/places", async (req, res) => {
           distance_text: formatDistance(distance)
         }
       };
-    }).filter(Boolean).sort((a, b) =>
-      a.properties.distance_meters - b.properties.distance_meters
-    );
+        }).filter(Boolean).sort((a, b) =>
+          a.properties.distance_meters - b.properties.distance_meters
+        );
+        }
+      } catch (providerError) {
+        console.error("Geoapify search unavailable; continuing with CityVoice Directory:", providerError.message);
+      }
+    }
 
     let manualResults = [];
     if (directoryPool) {
