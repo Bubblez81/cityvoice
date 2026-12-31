@@ -189,7 +189,9 @@ function askNavigationConfirmation(place){
   else speak(prompt+" To answer by voice, tap the microphone and say yes or no.");
 }
 function stopVoice(){
-  if(recognition){try{recognition.stop()}catch(e){}}
+  voiceSessionActive=false;
+  awaitingNavigationConfirmation=null;
+  if(recognition){try{recognition.stop()}catch(e){}recognition=null;}
   if("speechSynthesis" in window)window.speechSynthesis.cancel();
 }
 function initMap(){
