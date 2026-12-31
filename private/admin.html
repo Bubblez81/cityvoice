@@ -60,7 +60,7 @@ function renderBusinesses(){
  const list=el("businessList");list.innerHTML="";
  const category=el("categoryFilter").value;
  const query=el("businessSearch").value.trim().toLowerCase();
- const words=query.replace(/[^\\p{L}\\p{N}\\s-]/gu," ").split(/\\s+/).filter(word=>word&&!["all","the","show","find","search","businesses","business","places","place"].includes(word));
+ const words=query.replace(/[^\p{L}\p{N}\s-]/gu," ").split(/\s+/).filter(word=>word&&!["all","the","show","find","search","businesses","business","places","place"].includes(word));
  const pubTerms=["pub","pubs","bar","bars","tavern","taverns","tarven","tarvens","nightlife","night","beer","bier","ibhiya"];
  const shopTerms=["shop","shops","spaza","tuck","convenience"];
  const matchesQuery=item=>{
