@@ -33,6 +33,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #navigationPanel{border-color:var(--gold)}
 .nav-big{font-size:20px;font-weight:bold;color:var(--gold);line-height:1.35;margin:8px 0}
 .nav-meta{color:var(--muted);font-size:14px}
+.destination-hero{display:flex;align-items:center;gap:14px;padding:15px;border:1px solid rgba(214,173,85,.45);border-radius:15px;background:linear-gradient(135deg,#201b10,#111722 70%);margin:10px 0 14px}
+.destination-mark{width:58px;height:58px;flex:0 0 58px;border-radius:14px;background:#d6ad55;color:#090b10;display:grid;place-items:center;font-size:21px;font-weight:900;letter-spacing:.5px;box-shadow:0 5px 18px rgba(214,173,85,.18)}
+.destination-copy{min-width:0}.destination-copy strong{display:block;color:#f7f8fb;font-size:18px;line-height:1.25}.destination-copy span{display:block;color:#c4cbd6;font-size:12px;line-height:1.4;margin-top:5px;overflow-wrap:anywhere}
+.nav-stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.nav-stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}.nav-stat strong{display:block;color:var(--gold);font-size:21px}.nav-stat span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.7px;margin-top:3px}
 .step-list{padding-left:22px;margin:12px 0 0}
 .step-list li{padding:8px 5px;color:#dce2ec;border-bottom:1px solid var(--line);line-height:1.4}
 .step-list li.current{color:var(--gold);font-weight:bold}
@@ -72,7 +76,9 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}
 <div id="results"><p class="status">Your matching places will appear here.</p></div>
 </section>
 <section class="panel hidden" id="navigationPanel">
-<h2>CityVoice navigation</h2>
+<h2>LIVE NAVIGATION</h2>
+<div class="destination-hero"><div class="destination-mark" id="destinationMark">GO</div><div class="destination-copy"><strong id="destinationName">Your destination</strong><span id="destinationAddress">Preparing route...</span></div></div>
+<div class="nav-stats"><div class="nav-stat"><strong id="remainingDistance">—</strong><span>Distance remaining</span></div><div class="nav-stat"><strong id="remainingTime">—</strong><span>Estimated time left</span></div></div>
 <div class="nav-meta" id="routeSummary">Preparing your route...</div>
 <div class="nav-big" id="currentInstruction">Follow the route.</div>
 <div class="nav-meta" id="stepCounter"></div>
@@ -102,6 +108,11 @@ let watchId = null;
 let routeSteps = [];
 let currentStep = 0;
 let activeDestination = null;
+let routeCoordinates = [];
+let routeTotalDistance = 0;
+let lastRerouteAt = 0;
+let lastProgressSpeakAt = 0;
+let lastRemainingDistance = null;
 
 function setStatus(message){$("status").textContent=message}
 function speak(message){
@@ -130,6 +141,7 @@ function updateUserMarker(){
   if(!userMarker){
     userMarker=L.circleMarker(point,{radius:8,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Your current location");
   }else userMarker.setLatLng(point);
+  if(activeDestination && !$("navigationPanel").classList.contains("hidden")) updateNavigationProgress();
 }
 function setTravelMode(mode){
   travelMode=mode;
@@ -201,7 +213,7 @@ function drawResults(places){
 }
 function clearRoute(){
   if(routeLayer&&map){map.removeLayer(routeLayer);routeLayer=null}
-  routeSteps=[];currentStep=0;activeDestination=null;
+  routeSteps=[];currentStep=0;activeDestination=null;routeCoordinates=[];routeTotalDistance=0;lastRemainingDistance=null;
   $("navigationPanel").classList.add("hidden");
 }
 function showHome(){
@@ -252,9 +264,12 @@ async function searchPlaces(){
       const title=document.createElement("h3");title.textContent=(index+1)+". "+placeName(place);
       const address=document.createElement("p");address.textContent=placeAddress(place);
       const distance=document.createElement("p");distance.textContent="Distance: "+distanceText(place);
-      const button=document.createElement("button");button.textContent="START "+(travelMode==="walk"?"WALKING":"DRIVING")+" NAVIGATION";
-      button.addEventListener("click",()=>startNavigation(place));
-      card.append(title,address,distance,button);$("results").appendChild(card);
+      card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label","Navigate to "+placeName(place));
+      card.style.cursor="pointer";
+      card.addEventListener("click",()=>startNavigation(place));
+      card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();startNavigation(place)}});
+      const hint=document.createElement("p");hint.textContent="Tap to open live navigation →";hint.style.color="var(--gold)";
+      card.append(title,address,distance,hint);$("results").appendChild(card);
     });
     drawResults(places);
     setStatus(places.length+" matching places found. Select a destination to start navigation.");
@@ -266,6 +281,85 @@ async function searchPlaces(){
 }
 function getStepText(step){
   return step.instruction||step.text||step.transition_instruction||"Continue along the route";
+}
+function haversine(a,b){
+  const rad=v=>v*Math.PI/180, R=6371000;
+  const dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);
+  const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function extractRouteCoordinates(geometry){
+  if(!geometry)return [];
+  let coords=Array.isArray(geometry)?geometry:(geometry.coordinates||[]);
+  if(geometry.type==="MultiLineString")coords=coords.flat();
+  return coords.map(c=>{
+    if(Array.isArray(c)&&c.length>=2)return {lon:Number(c[0]),lat:Number(c[1])};
+    if(c&&Number.isFinite(Number(c.lon))&&Number.isFinite(Number(c.lat)))return {lon:Number(c.lon),lat:Number(c.lat)};
+    return null;
+  }).filter(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lon));
+}
+function routeProgress(){
+  if(!coordinates||routeCoordinates.length<2)return null;
+  let nearestIndex=0,nearest=Infinity;
+  routeCoordinates.forEach((point,index)=>{
+    const d=haversine(coordinates,point);
+    if(d<nearest){nearest=d;nearestIndex=index}
+  });
+  let remaining=0;
+  for(let i=nearestIndex;i<routeCoordinates.length-1;i++)remaining+=haversine(routeCoordinates[i],routeCoordinates[i+1]);
+  return {remaining,offRoute:nearest,nearestIndex};
+}
+function updateNavigationProgress(){
+  const progress=routeProgress();
+  if(!progress)return;
+  const remaining=Math.max(0,progress.remaining);
+  $("remainingDistance").textContent=remaining>=1000?(remaining/1000).toFixed(1)+" km":Math.round(remaining)+" m";
+  const fraction=routeTotalDistance>0?Math.max(0,Math.min(1,remaining/routeTotalDistance)):1;
+  const seconds=Number(window.__cityVoiceRouteTime||0)*fraction;
+  $("remainingTime").textContent=formatDuration(seconds);
+  if(lastRemainingDistance!==null&&remaining<lastRemainingDistance-25){
+    $("navigationStatus").textContent="Live GPS connected · "+Math.round(progress.offRoute)+" m from route centre.";
+  }
+  lastRemainingDistance=remaining;
+  let cumulative=0,stepIndex=0;
+  for(let i=0;i<routeSteps.length;i++){
+    cumulative+=Number(routeSteps[i].distance||0);
+    if(routeTotalDistance-remaining<cumulative){stepIndex=i;break}
+    stepIndex=Math.min(i+1,routeSteps.length-1);
+  }
+  if(routeSteps.length&&stepIndex>currentStep){
+    currentStep=stepIndex;renderSteps();
+    const now=Date.now();
+    if(now-lastProgressSpeakAt>3500){speak(getStepText(routeSteps[currentStep]));lastProgressSpeakAt=now}
+  }
+  if(remaining<25){
+    $("remainingDistance").textContent="Arrived";
+    $("remainingTime").textContent="0 min";
+    $("currentInstruction").textContent="You have reached your destination.";
+    $("navigationStatus").textContent="You have arrived at "+placeName(activeDestination)+".";
+    speak("You have arrived at "+placeName(activeDestination)+".");
+    activeDestination=null;
+    return;
+  }
+  if(progress.offRoute>75&&Date.now()-lastRerouteAt>15000)refreshActiveRoute();
+}
+async function refreshActiveRoute(){
+  if(!activeDestination||!coordinates)return;
+  lastRerouteAt=Date.now();
+  $("navigationStatus").textContent="You are off the route. Recalculating from your current location...";
+  try{
+    const destination=placeCoords(activeDestination);
+    const response=await fetch("/api/route",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({origin:coordinates,destination,mode:travelMode})});
+    const route=await response.json();
+    if(!response.ok)throw new Error(route.error||"Rerouting failed");
+    routeSteps=(route.legs||[]).flatMap(leg=>leg.steps||[]);
+    currentStep=0;routeTotalDistance=Number(route.distance||0);window.__cityVoiceRouteTime=Number(route.time||0);
+    routeCoordinates=extractRouteCoordinates(route.geometry);
+    if(map&&route.geometry){if(routeLayer)map.removeLayer(routeLayer);routeLayer=L.geoJSON(route.geometry,{style:{color:"#d6ad55",weight:6,opacity:.95}}).addTo(map)}
+    renderSteps();lastRemainingDistance=null;updateNavigationProgress();
+    $("navigationStatus").textContent="Route updated from your current GPS position.";
+    speak("Route updated. "+getStepText(routeSteps[0]||{}));
+  }catch(error){$("navigationStatus").textContent="GPS is tracking you, but route update failed. "+error.message}
 }
 function renderSteps(){
   const list=$("stepList");list.innerHTML="";
@@ -295,6 +389,16 @@ async function startNavigation(place){
     if(!response.ok)throw new Error(route.error||"Could not calculate the route.");
     activeDestination=place;
     routeSteps=(route.legs||[]).flatMap(leg=>leg.steps||[]);
+    routeTotalDistance=Number(route.distance||0);window.__cityVoiceRouteTime=Number(route.time||0);
+    routeCoordinates=extractRouteCoordinates(route.geometry);lastRemainingDistance=null;lastRerouteAt=0;
+    const destinationProps=place.properties||place;
+    const destinationTitle=placeName(place);
+    $("destinationName").textContent=destinationTitle;
+    $("destinationAddress").textContent=placeAddress(place);
+    const logoUrl=destinationProps.logo||destinationProps.datasource?.raw?.logo||"";
+    const mark=$("destinationMark");mark.textContent=destinationTitle.split(/\\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("").toUpperCase()||"GO";
+    if(logoUrl){mark.textContent="";mark.style.backgroundImage="url(\""+String(logoUrl).replace(/[\"\\\\]/g,"")+"\")";mark.style.backgroundSize="cover";mark.style.backgroundPosition="center"}
+    else {mark.style.backgroundImage="none"}
     currentStep=0;
     $("navigationPanel").classList.remove("hidden");
     $("routeSummary").textContent=(travelMode==="walk"?"Walking":"Driving")+" · "+(route.distance>=1000?(route.distance/1000).toFixed(1)+" km":Math.round(route.distance||0)+" m")+" · about "+formatDuration(route.time);
@@ -313,9 +417,11 @@ async function startNavigation(place){
       if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.9}}).addTo(map);
       if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
     }
-    $("navigationStatus").textContent="Navigation is active. Keep CityVoice open and follow the instructions. GPS updates are enabled.";
-    setStatus("Route ready to "+placeName(place)+".");
-    speak("Route ready. "+getStepText(routeSteps[0]||{}));
+    updateNavigationProgress();
+    if(map&&userMarker){map.setView([coordinates.lat,coordinates.lon],17,{animate:true});}
+    $("navigationStatus").textContent="Live GPS navigation is active. Your position and remaining distance update as you move.";
+    setStatus("Live navigation to "+placeName(place)+" is active.");
+    speak("Navigating to "+placeName(place)+". "+getStepText(routeSteps[0]||{}));
     $("navigationPanel").scrollIntoView({behavior:"smooth",block:"start"});
   }catch(error){
     console.error(error);setStatus(error.message);$("navigationStatus").textContent=error.message;
