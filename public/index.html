@@ -302,10 +302,15 @@ async function startNavigation(place){
     if(map&&route.geometry){
       if(routeLayer)map.removeLayer(routeLayer);
       let geometry=route.geometry;
-      if(Array.isArray(geometry)&&geometry.length&&Array.isArray(geometry[0])&&typeof geometry[0][0]==="number"){
-        geometry={type:"LineString",coordinates:geometry};
+      if(Array.isArray(geometry)&&geometry.length){
+        const coords=geometry.map(point=>{
+          if(Array.isArray(point))return point;
+          if(point&&Number.isFinite(Number(point.lon))&&Number.isFinite(Number(point.lat)))return [Number(point.lon),Number(point.lat)];
+          return null;
+        }).filter(Boolean);
+        if(coords.length>1)geometry={type:"LineString",coordinates:coords};
       }
-      if(geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.9}}).addTo(map);
+      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#d6ad55",weight:6,opacity:.9}}).addTo(map);
       if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
     }
     $("navigationStatus").textContent="Navigation is active. Keep CityVoice open and follow the instructions. GPS updates are enabled.";
