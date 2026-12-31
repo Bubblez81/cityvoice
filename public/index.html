@@ -56,6 +56,14 @@ body.nav-active #navigationPanel{display:block!important;position:fixed;z-index:
 @media(max-width:560px){main{width:94%;margin-top:14px}.panel{padding:15px}#map{height:260px}.searchbox button{width:100%}.actions button{flex:1}}
 
 /* Premium driver-style active navigation */
+body.nav-active .leaflet-tile{filter:hue-rotate(155deg) saturate(1.3) brightness(.82)}
+.cityvoice-arrow-wrap{width:46px;height:46px;display:grid;place-items:center;filter:drop-shadow(0 3px 5px rgba(0,0,0,.8))}
+.cityvoice-arrow{width:42px;height:42px;transform-origin:50% 50%;transition:transform .25s ease}
+.cityvoice-arrow .arrow-halo{fill:#08213a;stroke:#fff;stroke-width:2.5}
+.cityvoice-arrow .arrow-core{fill:#24a8ff;stroke:#fff;stroke-width:1.6}
+.cityvoice-arrow .arrow-tip{fill:#20d879;stroke:#fff;stroke-width:1.2}
+body.nav-active #voiceButton{border-color:#20d879;color:#20d879}
+body.nav-active #navigationPanel #voiceButton{display:none}
 #maneuverBanner{display:none}
 body.nav-active #maneuverBanner{display:flex;position:fixed;z-index:1100;top:14px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 28px));align-items:center;gap:14px;padding:15px 18px;border:1px solid rgba(255,255,255,.14);border-radius:17px;background:rgba(12,17,25,.96);box-shadow:0 12px 36px rgba(0,0,0,.48);backdrop-filter:blur(16px)}
 .maneuver-symbol{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:13px;background:#20d879;color:#06130c;font-size:27px;font-weight:900}
@@ -100,7 +108,7 @@ body.nav-active .leaflet-control-zoom a{background:#101722!important;color:#fff!
 <button class="secondary" id="walkMode" type="button">🚶 WALKING</button>
 </div>
 <div class="actions">
-<button class="secondary" id="voiceButton">🎙 SPEAK</button>
+<button class="secondary" id="voiceButton" aria-pressed="false">🎙 TALK ON</button>
 <button class="secondary" id="locationButton">📍 USE MY LOCATION</button>
 </div>
 <div class="status" id="status" role="status">Connecting to GPS. You can start typing while location loads.</div>
@@ -143,6 +151,7 @@ let searchInProgress = false;
 let travelMode = "drive";
 let map = null;
 let userMarker = null;
+let userArrowHeading = 0;
 let resultLayer = null;
 let routeLayer = null;
 let destinationMarker = null;
@@ -155,6 +164,8 @@ let routeTotalDistance = 0;
 let lastRerouteAt = 0;
 let lastProgressSpeakAt = 0;
 let lastRemainingDistance = null;
+let gpsHeading = null;
+let voiceBusy = false;
 
 function setStatus(message){$("status").textContent=message}
 function speak(message,afterSpeak){
@@ -167,58 +178,88 @@ function speak(message,afterSpeak){
   window.speechSynthesis.speak(utterance);
 }
 function beginVoiceListening(mode){
+  if(!voiceSessionActive)return;
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Recognition){setStatus("Voice control is not supported here. Use Chrome and allow microphone access.");return}
-  if(recognition){try{recognition.stop()}catch(e){}}
-  recognition=new Recognition();
-  recognition.lang="en-ZA";
-  recognition.continuous=false;
-  recognition.interimResults=false;
-  recognition.onresult=event=>{
+  if(recognition){try{recognition.stop()}catch(e){}recognition=null}
+  voiceBusy=false;
+  const instance=new Recognition();
+  recognition=instance;
+  instance.lang="en-ZA";
+  instance.continuous=false;
+  instance.interimResults=false;
+  instance.onresult=event=>{
     const phrase=event.results[0][0].transcript.trim();
     const command=phrase.toLowerCase();
-    recognition=null;
+    voiceBusy=true;
+    try{instance.stop()}catch(e){}
+    if(recognition===instance)recognition=null;
+    if(/\\b(thank you|thanks|cheers|okay thanks|ok thanks)\\b/.test(command)){
+      if(mode==="confirm"){
+        speak("You're welcome. Would you like me to start navigation? Please say yes or no.",()=>beginVoiceListening("confirm"));
+      }else{
+        speak("You're welcome. I'm still here. Tell me where you would like to go, or give me another command.",()=>beginVoiceListening(mode));
+      }
+      return;
+    }
     if(mode==="navigation"){
-      if(/\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\b/.test(command)){
-        showHome();
-        speak("Navigation ended. You are back at the home page. What would you like to find?");
+      if(/\\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\\b/.test(command)){
+        showHome(true);
+        speak("Navigation ended. You are back at the home page. What would you like to find?",()=>beginVoiceListening("search"));
         return;
       }
-      if(/\b(repeat|say that again)\b/.test(command)){repeatInstruction();return}
-      if(/\b(next|next instruction)\b/.test(command)){nextInstruction();return}
+      if(/\\b(repeat|say that again)\\b/.test(command)){repeatInstruction();return}
+      if(/\\b(next|next instruction)\\b/.test(command)){nextInstruction();return}
       speak("I am still navigating. Say return home to go back to the main menu.",()=>beginVoiceListening("navigation"));
       return;
     }
     if(mode==="confirm"){
       const place=awaitingNavigationConfirmation;
-      if(/\b(yes|yeah|yep|sure|okay|ok|start|go ahead|please do)\b/.test(command)){
+      if(/\\b(yes|yeah|yep|sure|okay|ok|start|go ahead|please do)\\b/.test(command)){
         awaitingNavigationConfirmation=null;
         if(place)startNavigation(place);
+        else speak("Please tell me where you would like to go.",()=>beginVoiceListening("search"));
         return;
       }
-      if(/\b(no|nope|not now|cancel|don't|do not)\b/.test(command)){
+      if(/\\b(no|nope|not now|cancel|don't|do not)\\b/.test(command)){
         awaitingNavigationConfirmation=null;
         setStatus("Navigation cancelled. Listening for your next destination.");
-        speak("Okay. Navigation cancelled. Tell me what place you would like to find next.",()=>{if(voiceSessionActive)beginVoiceListening("search")});
+        speak("Okay. Navigation cancelled. Tell me what place you would like to find next.",()=>beginVoiceListening("search"));
         return;
       }
       speak("Sorry, I did not catch that. Please say yes to start navigation, or no to cancel.",()=>beginVoiceListening("confirm"));
       return;
     }
-    if(/\b(go home|main menu|back to beginning|start again)\b/.test(command)){showHome();speak("Back at the main menu.");return}
-    if(/\b(search again|another search|new search|clear search)\b/.test(command)){showHome();speak("What would you like to search for?");return}
-    if(/\b(end navigation|stop navigation|cancel directions)\b/.test(command)){showHome();speak("Navigation ended. What would you like to find?");return}
-    if(/\b(repeat|say that again)\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
+    if(/\\b(go home|main menu|back to beginning|start again)\\b/.test(command)){
+      showHome(true);speak("Back at the main menu. What would you like to find?",()=>beginVoiceListening("search"));return;
+    }
+    if(/\\b(search again|another search|new search|clear search)\\b/.test(command)){
+      clearRoute();speak("What would you like to search for?",()=>beginVoiceListening("search"));return;
+    }
+    if(/\\b(end navigation|stop navigation|cancel directions)\\b/.test(command)){
+      showHome(true);speak("Navigation ended. What would you like to find?",()=>beginVoiceListening("search"));return;
+    }
+    if(/\\b(repeat|say that again)\\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
     $("searchInput").value=phrase;
     searchPlaces();
   };
-  recognition.onerror=event=>{
-    recognition=null;
-    setStatus("Microphone error: "+event.error+". Check microphone permission and internet connection.");
+  instance.onerror=event=>{
+    if(recognition===instance)recognition=null;
+    if(event.error==="no-speech"||event.error==="aborted"){
+      voiceBusy=false;
+      return;
+    }
+    voiceBusy=true;
+    setStatus("Microphone issue: "+event.error+". Check microphone permission and connection.");
   };
-  recognition.onend=()=>{recognition=null};
-  try{recognition.start();setStatus(mode==="confirm"?"Listening. Say yes to start navigation or no to cancel.":"Listening. Say the place you want to go to.");}
-  catch(e){recognition=null;setStatus("Could not start the microphone. Please allow microphone access and try again.")}
+  instance.onend=()=>{
+    if(recognition===instance)recognition=null;
+    if(voiceSessionActive&&!voiceBusy&&!(window.speechSynthesis&&window.speechSynthesis.speaking)){
+      setTimeout(()=>{if(voiceSessionActive&&!recognition&&!voiceBusy)beginVoiceListening(mode)},450);
+    }
+  };
+  try{instance.start();setStatus(mode==="confirm"?"Listening. Say yes to start navigation or no to cancel.":"Voice is ON. Say a destination or a command.");}
+  catch(e){if(recognition===instance)recognition=null;setStatus("Could not start the microphone. Check microphone permission.");}
 }
 function askNavigationConfirmation(place){
   awaitingNavigationConfirmation=place;
@@ -234,6 +275,9 @@ function speakNavigation(message){
 }
 function stopVoice(){
   voiceSessionActive=false;
+  voiceBusy=true;
+  $("voiceButton").textContent="🎙 TALK ON";
+  $("voiceButton").setAttribute("aria-pressed","false");
   awaitingNavigationConfirmation=null;
   if(recognition){try{recognition.stop()}catch(e){}recognition=null;}
   if("speechSynthesis" in window)window.speechSynthesis.cancel();
@@ -246,15 +290,34 @@ function initMap(){
   }).addTo(map);
   resultLayer=L.layerGroup().addTo(map);
 }
+function bearingBetween(a,b){
+  const rad=v=>v*Math.PI/180,deg=v=>v*180/Math.PI;
+  const p1=rad(a.lat),p2=rad(b.lat),dl=rad(b.lon-a.lon);
+  const y=Math.sin(dl)*Math.cos(p2);
+  const x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
+  return (deg(Math.atan2(y,x))+360)%360;
+}
+function navigationBearing(){
+  if(Number.isFinite(gpsHeading)&&gpsHeading>=0)return gpsHeading;
+  const progress=routeProgress();
+  if(progress&&routeCoordinates[progress.nearestIndex+1])return bearingBetween(coordinates,routeCoordinates[progress.nearestIndex+1]);
+  return userArrowHeading||0;
+}
 function updateUserMarker(){
   if(!map||!coordinates)return;
   const point=[coordinates.lat,coordinates.lon];
-  if(!userMarker){
-    userMarker=L.circleMarker(point,{radius:8,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Your current location");
-  }else userMarker.setLatLng(point);
+  if(activeDestination && !$("navigationPanel").classList.contains("hidden"))updateNavigationProgress();
+  const heading=navigationBearing();
+  userArrowHeading=heading;
+  const icon=L.divIcon({
+    className:"",
+    html:'<div class="cityvoice-arrow-wrap"><svg class="cityvoice-arrow" viewBox="0 0 48 48" style="transform:rotate('+heading+'deg)"><circle class="arrow-halo" cx="24" cy="24" r="20"/><path class="arrow-core" d="M24 5 L35 34 L24 28 L13 34 Z"/><path class="arrow-tip" d="M24 5 L24 28 L13 34 Z"/></svg></div>',
+    iconSize:[46,46],iconAnchor:[23,23]
+  });
+  if(!userMarker)userMarker=L.marker(point,{icon,zIndexOffset:1000,interactive:false}).addTo(map);
+  else {userMarker.setLatLng(point);userMarker.setIcon(icon)}
   if(activeDestination && !$("navigationPanel").classList.contains("hidden")){
-    updateNavigationProgress();
-    map.setView(point,Math.max(map.getZoom(),16),{animate:true,duration:.45});
+    map.setView(point,Math.max(map.getZoom(),17),{animate:true,duration:.35});
   }
 }
 function setTravelMode(mode){
@@ -269,6 +332,7 @@ function getLocation(options){
     if(!navigator.geolocation){reject(new Error("This browser does not support GPS."));return}
     navigator.geolocation.getCurrentPosition(position=>{
       coordinates={lat:position.coords.latitude,lon:position.coords.longitude};
+      gpsHeading=Number.isFinite(position.coords.heading)?position.coords.heading:null;
       updateUserMarker();
       resolve(coordinates);
     },()=>{
@@ -280,6 +344,7 @@ function startLocationTracking(){
   if(!navigator.geolocation||watchId!==null)return;
   watchId=navigator.geolocation.watchPosition(position=>{
     coordinates={lat:position.coords.latitude,lon:position.coords.longitude};
+    gpsHeading=Number.isFinite(position.coords.heading)?position.coords.heading:null;
     updateUserMarker();
     if($("navigationPanel").classList.contains("hidden")===false){
       $("navigationStatus").textContent="GPS updated. Your current position is shown on the map.";
@@ -333,8 +398,8 @@ function clearRoute(){
   routeSteps=[];currentStep=0;activeDestination=null;routeCoordinates=[];routeTotalDistance=0;lastRemainingDistance=null;
   $("navigationPanel").classList.add("hidden");
 }
-function showHome(){
-  stopVoice();
+function showHome(preserveVoice=false){
+  if(!preserveVoice && !voiceSessionActive){stopVoice();}
   clearRoute();
   $("searchInput").value="";
   $("results").innerHTML='<p class="status">Ready for your next search.</p>';
@@ -481,7 +546,11 @@ async function refreshActiveRoute(){
       if(routeLayer)map.removeLayer(routeLayer);
       let geometry=route.geometry;
       if(Array.isArray(geometry)&&geometry.length){const coords=geometry.map(point=>Array.isArray(point)?point:(point&&Number.isFinite(Number(point.lon))&&Number.isFinite(Number(point.lat))?[Number(point.lon),Number(point.lat)]:null)).filter(Boolean);if(coords.length>1)geometry={type:"LineString",coordinates:coords};}
-      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#20d879",weight:7,opacity:.98,lineCap:"round",lineJoin:"round"}}).addTo(map);
+      if(geometry&&geometry.type){
+         routeLayer=L.layerGroup().addTo(map);
+         L.geoJSON(geometry,{style:{color:"#087ed0",weight:14,opacity:.95,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+         L.geoJSON(geometry,{style:{color:"#20e879",weight:7,opacity:1,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+       }
     }
     renderSteps();lastRemainingDistance=null;updateNavigationProgress();
     $("navigationStatus").textContent="Route updated from your current GPS position.";
@@ -546,7 +615,11 @@ async function startNavigation(place){
         }).filter(Boolean);
         if(coords.length>1)geometry={type:"LineString",coordinates:coords};
       }
-      if(geometry&&geometry.type)routeLayer=L.geoJSON(geometry,{style:{color:"#20d879",weight:7,opacity:.98,lineCap:"round",lineJoin:"round"}}).addTo(map);
+      if(geometry&&geometry.type){
+         routeLayer=L.layerGroup().addTo(map);
+         L.geoJSON(geometry,{style:{color:"#087ed0",weight:14,opacity:.95,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+         L.geoJSON(geometry,{style:{color:"#20e879",weight:7,opacity:1,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
+       }
       if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
     }
     if(map){
@@ -562,6 +635,7 @@ async function startNavigation(place){
     if(map)setTimeout(()=>map.invalidateSize(),180);
   }catch(error){
     console.error(error);setStatus(error.message);$("navigationStatus").textContent=error.message;
+    if(voiceSessionActive)speak("I could not start that route. Tell me another destination or try again.",()=>beginVoiceListening("search"));
   }
 }
 function repeatInstruction(){
@@ -575,9 +649,13 @@ function nextInstruction(){
   if(currentStep<routeSteps.length-1){currentStep++;renderSteps();repeatInstruction()}
 }
 function startVoice(){
+  if(voiceSessionActive){stopVoice();setStatus("Voice is OFF. Tap TALK ON whenever you want to start a voice session.");return}
   voiceSessionActive=true;
+  voiceBusy=false;
+  $("voiceButton").textContent="⏹ TALK OFF";
+  $("voiceButton").setAttribute("aria-pressed","true");
   if(awaitingNavigationConfirmation){beginVoiceListening("confirm");return}
-  beginVoiceListening("search");
+  beginVoiceListening(activeDestination?"navigation":"search");
 }
 $("homeButton").addEventListener("click",showHome);
 $("searchButton").addEventListener("click",searchPlaces);
