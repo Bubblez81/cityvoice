@@ -199,6 +199,7 @@ body.nav-active .leaflet-control-zoom a{background:#101722!important;color:#fff!
 const $ = id => document.getElementById(id);
 let coordinates = null;
 let latestPlaces = [];
+let lastSearchQuery = "";
 let recognition = null;
 let voiceSessionActive = false;
 let awaitingNavigationConfirmation = null;
@@ -232,6 +233,57 @@ function speak(message,afterSpeak){
   if(afterSpeak)utterance.onend=afterSpeak;
   window.speechSynthesis.speak(utterance);
 }
+function nearbySelectionIndex(command, mode){
+  const text=String(command||"").toLowerCase();
+  const currentPlace=activeDestination||awaitingNavigationConfirmation;
+  const currentIndex=currentPlace?latestPlaces.findIndex(place=>place===currentPlace):-1;
+  const ordinalMatch=text.match(/\b(first|1st|one|number one|second|2nd|two|number two|third|3rd|three|number three|fourth|4th|four|fifth|5th|five|number (?:[1-9]|10)|number ten|tenth)\b/);
+  if(ordinalMatch){
+    const token=ordinalMatch[1];
+    const map={first:0,"1st":0,one:0,"number one":0,second:1,"2nd":1,two:1,"number two":1,third:2,"3rd":2,three:2,"number three":2,fourth:3,"4th":3,four:3,fifth:4,"5th":4,five:4,"number ten":9,tenth:9};
+    const numberMatch=token.match(/number (\d+)/);
+    return numberMatch?Number(numberMatch[1])-1:map[token];
+  }
+  if(/\b(?:next|another|other)\s+(?:one|place|shop|branch|option)?\b/.test(text))return Math.max(0,currentIndex+1);
+  if(/\b(?:closest|nearest)\b/.test(text))return 0;
+  return latestPlaces.findIndex(place=>{
+    const name=placeName(place).toLowerCase();
+    return name.length>2&&(text.includes(name)||name.split(/\s+/).filter(word=>word.length>2).some(word=>text.includes(word)));
+  });
+}
+function handleNearbyVoiceCommand(command, mode){
+  if(!latestPlaces.length)return false;
+  const text=String(command||"").toLowerCase();
+  if(/\b(?:next instruction|next turn|repeat instruction)\b/.test(text))return false;
+  const asksForAlternatives=/\b(?:other nearby|another nearby|other one|another one|next one|next place|what else|what is the next|what's the next|where is the other|name of the other|show alternatives|other options|nearby alternatives)\b/.test(text);
+  const choosesPlace=mode==="choose"||/\b(?:take me to|navigate to|go to|directions to|route to|choose|select)\b/.test(text)||/\b(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|number (?:one|two|three|four|five|[1-9]|10))\b/.test(text);
+  if(asksForAlternatives){
+    const current=activeDestination||awaitingNavigationConfirmation;
+    const currentIndex=current?latestPlaces.findIndex(place=>place===current):-1;
+    const alternatives=latestPlaces.map((place,index)=>({place,index})).filter(item=>item.index!==currentIndex);
+    if(!alternatives.length){
+      speak("I found no other matching places in the nearby results.",()=>beginVoiceListening(mode==="navigation"?"navigation":"search"));
+      return true;
+    }
+    const spoken=alternatives.slice(0,7).map((item,i)=>(i+1)+". "+placeName(item.place)+", "+distanceText(item.place)).join(". ");
+    speak("Other nearby options are: "+spoken+". Say the number or name of the place you want, and I will navigate there.",()=>beginVoiceListening("choose"));
+    return true;
+  }
+  if(choosesPlace){
+    const index=nearbySelectionIndex(text,mode);
+    if(index>=0&&index<latestPlaces.length){
+      const place=latestPlaces[index];
+      awaitingNavigationConfirmation=null;
+      speak("Changing destination to "+placeName(place)+". Starting navigation.",()=>startNavigation(place));
+      return true;
+    }
+    if(mode==="choose"){
+      speak("Please say the number or name of one of the nearby places.",()=>beginVoiceListening("choose"));
+      return true;
+    }
+  }
+  return false;
+}
 function beginVoiceListening(mode){
   if(!voiceSessionActive)return;
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -257,6 +309,7 @@ function beginVoiceListening(mode){
       }
       return;
     }
+    if(handleNearbyVoiceCommand(command,mode))return;
     if(mode==="navigation"){
       if(/\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\b/.test(command)){
         showHome(true);
@@ -285,6 +338,7 @@ function beginVoiceListening(mode){
       speak("Sorry, I did not catch that. Please say yes to start navigation, or no to cancel.",()=>beginVoiceListening("confirm"));
       return;
     }
+    if(handleNearbyVoiceCommand(command,mode))return;
     if(/\b(go home|main menu|back to beginning|start again)\b/.test(command)){
       showHome(true);speak("Back at the main menu. What would you like to find?",()=>beginVoiceListening("search"));return;
     }
@@ -341,7 +395,8 @@ function cleanVoiceSearchQuery(phrase){
 }
 function askNavigationConfirmation(place){
   awaitingNavigationConfirmation=place;
-  const prompt="The nearest match is "+placeName(place)+". It is "+distanceText(place)+" away. Would you like me to start GPS navigation? Please say yes or no.";
+  const alternativeCount=Math.max(0,latestPlaces.length-1);
+  const prompt="The nearest match is "+placeName(place)+". It is "+distanceText(place)+" away. Would you like me to start GPS navigation?"+(alternativeCount?" There are "+alternativeCount+" other nearby options. You can ask me what the other ones are.":"")+" Please say yes or no.";
   setStatus("Waiting for your voice confirmation to navigate to "+placeName(place)+".");
   if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("confirm"));
   else speak(prompt+" To answer by voice, tap the microphone and say yes or no.");
@@ -515,6 +570,7 @@ async function searchPlaces(){
     if(!response.ok)throw new Error(data.error||"Search failed.");
     const places=data.features||[];
     latestPlaces=places;
+    lastSearchQuery=query;
     if(!places.length){
       $("results").textContent="No matching places found nearby. Try a different spelling or search term.";
       setStatus("No matching "+query+" found nearby.");
@@ -531,7 +587,7 @@ async function searchPlaces(){
       card.style.cursor="pointer";
       card.addEventListener("click",()=>{awaitingNavigationConfirmation=null;startNavigation(place)});
       card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();awaitingNavigationConfirmation=null;startNavigation(place)}});
-      const hint=document.createElement("p");hint.textContent="Say yes to navigate to the nearest result, or select this place.";hint.style.color="var(--gold)";
+      const hint=document.createElement("p");hint.textContent="Select to navigate here, or ask CityVoice for another nearby option.";hint.style.color="var(--gold)";
       card.append(title,address,distance,hint);$("results").appendChild(card);
     });
     drawResults(places);
