@@ -103,7 +103,7 @@ app.get("/api/places", async (req, res) => {
     );
     const brandSearch = requestedBrand || (!match ? { names: [q] } : null);
     const categories = brandSearch ? broadBrandCategories.join(",") : match.categories.join(",");
-    const radius = mode === "walk" ? 3000 : 15000;
+    const radius = 15000; // Keep place discovery consistent in walking and driving modes; route mode still controls directions.
 
     const params = new URLSearchParams({
       categories,
