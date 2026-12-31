@@ -148,7 +148,7 @@ const searchTypes = [
   { words: ["supermarket", "grocery", "groceries", "food shop"], categories: ["commercial.supermarket"], terms: ["supermarket", "grocery"] },
   { words: ["mall", "shopping centre", "shopping center"], categories: ["commercial.shopping_mall"], terms: ["mall", "shopping centre"] },
   { words: ["restaurant", "food", "takeaway", "take away"], categories: ["catering"], terms: ["restaurant", "takeaway", "fast food"] },
-  { words: ["bar", "bars", "pub", "pubs", "tavern", "taverns", "nightclub", "nightclubs"], categories: ["catering"], terms: ["bar", "pub", "tavern", "nightclub"] },
+  { words: ["bar", "bars", "pub", "pubs", "tavern", "taverns", "nightclub", "nightclubs", "nightlife", "night life"], categories: ["catering"], terms: ["bar", "pub", "tavern", "nightclub", "nightlife", "night life"] },
   { words: ["cafe", "coffee", "coffee shop"], categories: ["catering.cafe"], terms: ["cafe", "coffee"] },
   { words: ["hotel", "guest house", "accommodation", "lodge"], categories: ["accommodation"], terms: ["hotel", "guest house", "lodge"] },
   { words: ["petrol", "fuel", "petrol station", "gas station"], categories: ["service.vehicle.fuel"], terms: ["petrol", "fuel", "filling station"] },
@@ -302,7 +302,7 @@ app.get("/api/places", async (req, res) => {
           const categoryWords = categoryText.split(" ");
           const manualCategoryMatch = [...match.words, ...match.terms].some(term => {
             const normalizedTerm = normalize(term);
-            return categoryWords.some(word => word === normalizedTerm || word === normalizedTerm + "s" || normalizedTerm === word + "s");
+            return categoryWords.some(word => word === normalizedTerm || word === normalizedTerm + "s" || normalizedTerm === word + "s") || containsPhrase(categoryText, normalizedTerm);
           }) || match.categories.some(category => containsPhrase(categoryText, category.split(".").pop().replace(/_/g, " ")));
           return manualCategoryMatch || match.terms.some(term => containsPhrase(haystack, term));
         }).filter(row => validCoordinate(Number(row.latitude), Number(row.longitude))).map(row => {
