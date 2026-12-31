@@ -45,7 +45,7 @@ button{background:var(--gold);border:0;border-radius:9px;padding:12px 16px;font-
 <div class="actions"><button type="submit" id="saveButton">Save business</button><button type="button" class="secondary" id="clearButton">Clear form</button></div>
 <p class="status" id="formStatus">Add a business, then publish it when you are ready for it to appear in public search.</p>
 </form></section>
-<section class="folder-section"><h2>Manage business records</h2><p class="status">Edit, unpublish or permanently remove a record. Unpublished records are not shown in normal CityVoice search.</p><div id="businessList" class="status">Loading directory…</div></section>
+<section class="folder-section"><h2>Manage business records</h2><p class="status">All records stay in this folder. Filter by category or search by business name. Published records appear in matching CityVoice category searches.</p><div class="grid" style="margin-bottom:12px"><div><label for="categoryFilter">Filter by category</label><select id="categoryFilter" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px;color:white"><option value="">All categories</option></select></div><div><label for="businessSearch">Find a business</label><input id="businessSearch" placeholder="Search business name…" autocomplete="off"></div></div><div id="businessList" class="status">Loading directory…</div></section>
 </div></details>
 </main>
 <script>
@@ -55,12 +55,47 @@ const el=id=>document.getElementById(id);
 async function api(url,options={}){const response=await fetch(url,{...options,headers:{"Content-Type":"application/json","X-CityVoice-Admin-Path":adminPath,...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data}
 function clearForm(){el("businessForm").reset();el("recordId").value="";el("imagePreviews").innerHTML="";el("province").value="Eastern Cape";el("formTitle").textContent="Add a business or place";el("saveButton").textContent="Save business";el("formStatus").textContent="Add a business, then publish it when you are ready for it to appear in public search."}
 function formData(){const data={};fields.forEach(key=>data[key]=el(key).value.trim());data.latitude=Number(data.latitude);data.longitude=Number(data.longitude);data.is_published=el("is_published").checked;return data}
-async function loadBusinesses(){try{const data=await api("/api/admin/businesses");const list=el("businessList");list.innerHTML="";if(!data.businesses.length){list.textContent="No businesses added yet.";return}data.businesses.forEach(item=>{const card=document.createElement("article");card.className="business";const title=document.createElement("strong");title.textContent=item.name;const meta=document.createElement("p");meta.textContent=[item.category,item.brand,item.city,item.province,item.is_published?"Published":"Hidden"].filter(Boolean).join(" · ");const address=document.createElement("p");address.textContent=[item.address,item.phone].filter(Boolean).join(" · ");const actions=document.createElement("div");actions.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";edit.onclick=()=>editBusiness(item);const toggle=document.createElement("button");toggle.className="secondary";toggle.textContent=item.is_published?"Unpublish":"Publish";toggle.onclick=()=>togglePublished(item);const remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.onclick=()=>deleteBusiness(item);actions.append(edit,toggle,remove);card.append(title,meta,address,actions);list.append(card)})}catch(error){el("businessList").textContent=error.message}}
+let directoryBusinesses=[];
+function renderBusinesses(){
+ const list=el("businessList");list.innerHTML="";
+ const category=el("categoryFilter").value;
+ const query=el("businessSearch").value.trim().toLowerCase();
+ const filtered=directoryBusinesses.filter(item=>(!category||item.category===category)&&(!query||item.name.toLowerCase().includes(query)));
+ if(!filtered.length){list.textContent="No matching businesses in this category.";return}
+ const groups=new Map();
+ filtered.forEach(item=>{const key=item.category||"Uncategorised";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)});
+ groups.forEach((items,categoryName)=>{
+  const heading=document.createElement("h3");heading.textContent=categoryName+" ("+items.length+")";heading.style.cssText="color:var(--gold);font-size:14px;margin:16px 0 7px";list.append(heading);
+  items.forEach(item=>{
+   const card=document.createElement("article");card.className="business";
+   const title=document.createElement("strong");title.textContent=item.name;
+   const meta=document.createElement("p");meta.textContent=[item.category,item.brand,item.city,item.province,item.is_published?"Published":"Hidden"].filter(Boolean).join(" · ");
+   const address=document.createElement("p");address.textContent=[item.address,item.phone].filter(Boolean).join(" · ");
+   const actions=document.createElement("div");actions.className="actions";
+   const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";edit.onclick=()=>editBusiness(item);
+   const toggle=document.createElement("button");toggle.className="secondary";toggle.textContent=item.is_published?"Unpublish":"Publish";toggle.onclick=()=>togglePublished(item);
+   const remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.onclick=()=>deleteBusiness(item);
+   actions.append(edit,toggle,remove);card.append(title,meta,address,actions);list.append(card);
+  });
+ });
+}
+async function loadBusinesses(){
+ try{
+  const data=await api("/api/admin/businesses");directoryBusinesses=data.businesses||[];
+  const select=el("categoryFilter"),selected=select.value;
+  const categories=[...new Set(directoryBusinesses.map(item=>item.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  select.innerHTML='<option value="">All categories</option>';
+  categories.forEach(category=>{const option=document.createElement("option");option.value=category;option.textContent=category;select.append(option)});
+  select.value=categories.includes(selected)?selected:"";renderBusinesses();
+ }catch(error){el("businessList").textContent=error.message}
+}
 function editBusiness(item){el("recordId").value=item.id;el("logo_file").value="";el("image_file").value="";el("imagePreviews").innerHTML=[item.logo_url?`<img src="${item.logo_url}" alt="Current logo" style="max-width:120px;max-height:90px">`:"",item.image_url?`<img src="${item.image_url}" alt="Current business photo" style="max-width:180px;max-height:110px">`:""].join("");fields.forEach(key=>el(key).value=item[key]??"");el("is_published").checked=!!item.is_published;el("formTitle").textContent="Edit business";el("saveButton").textContent="Update business";el("formStatus").textContent="Editing "+item.name;window.scrollTo({top:0,behavior:"smooth"})}
 async function togglePublished(item){try{await api("/api/admin/businesses/"+encodeURIComponent(item.id),{method:"PUT",body:JSON.stringify({...item,is_published:!item.is_published})});await loadBusinesses()}catch(error){alert(error.message)}}
 async function deleteBusiness(item){if(!confirm("Permanently remove "+item.name+" from CityVoice?"))return;try{await api("/api/admin/businesses/"+encodeURIComponent(item.id),{method:"DELETE"});await loadBusinesses();if(el("recordId").value===item.id)clearForm()}catch(error){alert(error.message)}}
 async function uploadSelectedImage(id,inputId,type){const file=el(inputId).files[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Please choose a PNG, JPG/JPEG or WEBP image.");if(file.size>5*1024*1024)throw new Error("Each image must be 5 MB or smaller.");const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read the selected image."));reader.readAsDataURL(file)});await api("/api/admin/businesses/"+encodeURIComponent(id)+"/media",{method:"PUT",body:JSON.stringify({type,data})})}
 el("businessForm").addEventListener("submit",async event=>{event.preventDefault();const id=el("recordId").value;const button=el("saveButton");button.disabled=true;el("formStatus").textContent="Saving business…";try{const saved=await api(id?"/api/admin/businesses/"+encodeURIComponent(id):"/api/admin/businesses",{method:id?"PUT":"POST",body:JSON.stringify(formData())});const businessId=id||saved.business.id;el("formStatus").textContent="Saving selected images…";await uploadSelectedImage(businessId,"logo_file","logo");await uploadSelectedImage(businessId,"image_file","photo");clearForm();el("formStatus").textContent="Business and images saved successfully.";await loadBusinesses()}catch(error){el("formStatus").textContent=error.message}finally{button.disabled=false}});
 el("clearButton").addEventListener("click",clearForm);
+el("categoryFilter").addEventListener("change",renderBusinesses);
+el("businessSearch").addEventListener("input",renderBusinesses);
 loadBusinesses();
 </script></body></html>
