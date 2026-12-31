@@ -18,7 +18,7 @@ function adminAuthorized(req) {
 
 async function directoryRequest(endpoint, options = {}) {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error("CityVoice Directory database credentials are not configured.");
-  const response = await fetch(SUPABASE_URL.replace(/\\/+$/, "") + "/rest/v1/" + endpoint, {
+  const response = await fetch(SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/" + endpoint, {
     ...options,
     headers: {
       apikey: SUPABASE_SERVICE_ROLE_KEY,
