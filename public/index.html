@@ -108,6 +108,8 @@ const $ = id => document.getElementById(id);
 let coordinates = null;
 let latestPlaces = [];
 let recognition = null;
+let voiceSessionActive = false;
+let awaitingNavigationConfirmation = null;
 let searchInProgress = false;
 let travelMode = "drive";
 let map = null;
@@ -126,13 +128,65 @@ let lastProgressSpeakAt = 0;
 let lastRemainingDistance = null;
 
 function setStatus(message){$("status").textContent=message}
-function speak(message){
-  if(!("speechSynthesis" in window))return;
+function speak(message,afterSpeak){
+  if(!("speechSynthesis" in window)){if(afterSpeak)afterSpeak();return}
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(message);
   utterance.lang="en-ZA";
   utterance.rate=1;
+  if(afterSpeak)utterance.onend=afterSpeak;
   window.speechSynthesis.speak(utterance);
+}
+function beginVoiceListening(mode){
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition){setStatus("Voice control is not supported here. Use Chrome and allow microphone access.");return}
+  if(recognition){try{recognition.stop()}catch(e){}}
+  recognition=new Recognition();
+  recognition.lang="en-ZA";
+  recognition.continuous=false;
+  recognition.interimResults=false;
+  recognition.onresult=event=>{
+    const phrase=event.results[0][0].transcript.trim();
+    const command=phrase.toLowerCase();
+    recognition=null;
+    if(mode==="confirm"){
+      const place=awaitingNavigationConfirmation;
+      if(/\b(yes|yeah|yep|sure|okay|ok|start|go ahead|please do)\b/.test(command)){
+        awaitingNavigationConfirmation=null;
+        if(place)startNavigation(place);
+        return;
+      }
+      if(/\b(no|nope|not now|cancel|don't|do not)\b/.test(command)){
+        awaitingNavigationConfirmation=null;
+        voiceSessionActive=false;
+        speak("Okay. Navigation has not started. You can ask me to search for another place.");
+        setStatus("Navigation cancelled. Say another destination when ready.");
+        return;
+      }
+      speak("Sorry, I did not catch that. Please say yes to start navigation, or no to cancel.",()=>beginVoiceListening("confirm"));
+      return;
+    }
+    if(/\b(go home|main menu|back to beginning|start again)\b/.test(command)){showHome();speak("Back at the main menu.");return}
+    if(/\b(search again|another search|new search|clear search)\b/.test(command)){showHome();speak("What would you like to search for?");return}
+    if(/\b(end navigation|stop navigation|cancel directions)\b/.test(command)){showHome();speak("Navigation ended. What would you like to find?");return}
+    if(/\b(repeat|say that again)\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
+    $("searchInput").value=phrase;
+    searchPlaces();
+  };
+  recognition.onerror=event=>{
+    recognition=null;
+    setStatus("Microphone error: "+event.error+". Check microphone permission and internet connection.");
+  };
+  recognition.onend=()=>{recognition=null};
+  try{recognition.start();setStatus(mode==="confirm"?"Listening. Say yes to start navigation or no to cancel.":"Listening. Say the place you want to go to.");}
+  catch(e){recognition=null;setStatus("Could not start the microphone. Please allow microphone access and try again.")}
+}
+function askNavigationConfirmation(place){
+  awaitingNavigationConfirmation=place;
+  const prompt="The nearest match is "+placeName(place)+". It is "+distanceText(place)+" away. Would you like me to start GPS navigation? Please say yes or no.";
+  setStatus("Waiting for your voice confirmation to navigate to "+placeName(place)+".");
+  if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("confirm"));
+  else speak(prompt+" To answer by voice, tap the microphone and say yes or no.");
 }
 function stopVoice(){
   if(recognition){try{recognition.stop()}catch(e){}}
@@ -253,7 +307,8 @@ async function searchPlaces(){
   if(searchInProgress)return;
   const query=$("searchInput").value.trim();
   if(!query){setStatus("Please type or say what you are looking for.");return}
-  stopVoice();
+  if(recognition){try{recognition.stop()}catch(e){}recognition=null;}
+  if("speechSynthesis" in window)window.speechSynthesis.cancel();
   searchInProgress=true;
   clearRoute();
   $("results").innerHTML="";
@@ -283,15 +338,15 @@ async function searchPlaces(){
       const distance=document.createElement("p");distance.textContent="Distance: "+distanceText(place);
       card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label","Navigate to "+placeName(place));
       card.style.cursor="pointer";
-      card.addEventListener("click",()=>startNavigation(place));
-      card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();startNavigation(place)}});
-      const hint=document.createElement("p");hint.textContent="Tap to open live navigation →";hint.style.color="var(--gold)";
+      card.addEventListener("click",()=>{awaitingNavigationConfirmation=null;startNavigation(place)});
+      card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();awaitingNavigationConfirmation=null;startNavigation(place)}});
+      const hint=document.createElement("p");hint.textContent="Say yes to navigate to the nearest result, or select this place.";hint.style.color="var(--gold)";
       card.append(title,address,distance,hint);$("results").appendChild(card);
     });
     drawResults(places);
-    setStatus(places.length+" matching places found. Select a destination to start navigation.");
+    setStatus(places.length+" matching places found. Asking whether to start navigation to the nearest result.");
     $("mapStatus").textContent="Showing your location and the matching nearby places.";
-    speak(places.length+" matching places found. The nearest is "+placeName(places[0])+".");
+    askNavigationConfirmation(places[0]);
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
   }finally{searchInProgress=false}
@@ -463,22 +518,9 @@ function nextInstruction(){
   if(currentStep<routeSteps.length-1){currentStep++;renderSteps();repeatInstruction()}
 }
 function startVoice(){
-  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!Recognition){setStatus("Voice recognition is not supported by this browser. Please use Chrome.");return}
-  stopVoice();recognition=new Recognition();recognition.lang="en-ZA";recognition.continuous=false;recognition.interimResults=false;
-  setStatus("Listening. Say a place, or say 'go home' or 'search again'.");
-  recognition.onresult=event=>{
-    const phrase=event.results[0][0].transcript.trim();
-    const command=phrase.toLowerCase();
-    if(/\b(go home|main menu|back to beginning|start again)\b/.test(command)){showHome();speak("Back at the main menu.");return}
-    if(/\b(search again|another search|new search|clear search)\b/.test(command)){showHome();speak("What would you like to search for?");return}
-    if(/\b(end navigation|stop navigation|cancel directions)\b/.test(command)){showHome();speak("Navigation ended. What would you like to find?");return}
-    if(/\b(repeat|say that again)\b/.test(command)&&!$("navigationPanel").classList.contains("hidden")){repeatInstruction();return}
-    $("searchInput").value=phrase;searchPlaces();
-  };
-  recognition.onerror=event=>setStatus("Microphone error: "+event.error+". Check microphone permission and internet connection.");
-  recognition.onend=()=>{recognition=null};
-  try{recognition.start()}catch(e){setStatus("Could not start the microphone. Please try again.")}
+  voiceSessionActive=true;
+  if(awaitingNavigationConfirmation){beginVoiceListening("confirm");return}
+  beginVoiceListening("search");
 }
 $("homeButton").addEventListener("click",showHome);
 $("searchButton").addEventListener("click",searchPlaces);
