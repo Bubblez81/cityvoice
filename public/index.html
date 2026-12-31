@@ -62,8 +62,10 @@ body.nav-active .leaflet-tile{filter:hue-rotate(155deg) saturate(1.3) brightness
 .cityvoice-arrow .arrow-halo{fill:#08213a;stroke:#fff;stroke-width:2.5}
 .cityvoice-arrow .arrow-core{fill:#24a8ff;stroke:#fff;stroke-width:1.6}
 .cityvoice-arrow .arrow-tip{fill:#20d879;stroke:#fff;stroke-width:1.2}
+body.nav-active #navigationVoiceButton{display:block;position:fixed;z-index:1200;right:16px;bottom:16px;padding:12px 16px;border:1px solid #20d879;background:rgba(8,18,29,.94);color:#20d879;box-shadow:0 5px 20px rgba(0,0,0,.5)}
+#navigationVoiceButton{display:none}
 body.nav-active #voiceButton{border-color:#20d879;color:#20d879}
-body.nav-active #navigationPanel #voiceButton{display:none}
+@media(max-width:560px){body.nav-active #navigationVoiceButton{right:10px;bottom:10px;padding:11px 13px;font-size:11px}}
 #maneuverBanner{display:none}
 body.nav-active #maneuverBanner{display:flex;position:fixed;z-index:1100;top:14px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 28px));align-items:center;gap:14px;padding:15px 18px;border:1px solid rgba(255,255,255,.14);border-radius:17px;background:rgba(12,17,25,.96);box-shadow:0 12px 36px rgba(0,0,0,.48);backdrop-filter:blur(16px)}
 .maneuver-symbol{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:13px;background:#20d879;color:#06130c;font-size:27px;font-weight:900}
@@ -95,6 +97,7 @@ body.nav-active .leaflet-control-zoom a{background:#101722!important;color:#fff!
 <body>
 <header><div class="logo">CITYVOICE</div><p>Your city. Your voice. Everything nearby.</p></header>
 <main>
+<button id="navigationVoiceButton" class="secondary" type="button" aria-pressed="false">🎙 TALK ON</button>
 <div id="maneuverBanner" aria-live="polite"><div class="maneuver-symbol" id="maneuverSymbol">↗</div><div class="maneuver-copy"><strong id="maneuverText">Preparing your route…</strong><span id="maneuverDistance">Follow the highlighted road</span></div></div>
 <section class="panel" id="homePanel">
 <button class="secondary home-button" id="homeButton">⌂ HOME / MAIN MENU</button>
@@ -278,6 +281,8 @@ function stopVoice(){
   voiceBusy=true;
   $("voiceButton").textContent="🎙 TALK ON";
   $("voiceButton").setAttribute("aria-pressed","false");
+  $("navigationVoiceButton").textContent="🎙 TALK ON";
+  $("navigationVoiceButton").setAttribute("aria-pressed","false");
   awaitingNavigationConfirmation=null;
   if(recognition){try{recognition.stop()}catch(e){}recognition=null;}
   if("speechSynthesis" in window)window.speechSynthesis.cancel();
@@ -654,12 +659,18 @@ function startVoice(){
   voiceBusy=false;
   $("voiceButton").textContent="⏹ TALK OFF";
   $("voiceButton").setAttribute("aria-pressed","true");
+  $("navigationVoiceButton").textContent="⏹ TALK OFF";
+  $("navigationVoiceButton").setAttribute("aria-pressed","true");
   if(awaitingNavigationConfirmation){beginVoiceListening("confirm");return}
   beginVoiceListening(activeDestination?"navigation":"search");
 }
-$("homeButton").addEventListener("click",showHome);
+$("homeButton").addEventListener("click",()=>{
+  showHome(true);
+  if(voiceSessionActive)speak("Back at the main menu. What would you like to find?",()=>beginVoiceListening("search"));
+});
 $("searchButton").addEventListener("click",searchPlaces);
 $("voiceButton").addEventListener("click",startVoice);
+$("navigationVoiceButton").addEventListener("click",startVoice);
 $("locationButton").addEventListener("click",async()=>{
   setStatus("Updating your GPS location...");
   try{await getLocation({enableHighAccuracy:true,timeout:15000,maximumAge:30000});if(map)map.setView([coordinates.lat,coordinates.lon],15);setStatus("Your GPS location is ready.");}
