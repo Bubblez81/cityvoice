@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090b10">
+<link rel="icon" type="image/png" sizes="128x128" href="public/cityvoice-icon.png">
+<link rel="apple-touch-icon" href="public/cityvoice-icon.png">
 <meta name="description" content="CityVoice — a voice-first local discovery and navigation assistant.">
 <title>CityVoice — Your city, your voice</title>
 <style>
@@ -11,7 +13,7 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -15%,#263044 0,#090b10 42%);color:var(--white);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
 main{width:min(760px,100%);margin:auto;padding:22px 18px 38px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 28px}
-.brand{font-weight:850;letter-spacing:.14em;font-size:1.12rem}.brand span{color:var(--gold)}
+.brand img{width:104px;height:104px;object-fit:contain;display:block}
 .tag{font-size:.72rem;color:var(--muted);letter-spacing:.12em}
 .location{font-size:.78rem;color:var(--muted);text-align:right}
 .hero{text-align:center;padding:10px 8px 20px}
@@ -40,7 +42,7 @@ select{background:#202938;color:white;border:1px solid #344156;border-radius:10p
 </head>
 <body>
 <main>
-<header><div><div class="brand">CITY<span>VOICE</span></div><div class="tag">YOUR CITY. YOUR VOICE. YOUR WAY.</div></div><div class="location" id="location">Location not shared</div></header>
+<header><div><div class="brand"><img src="public/cityvoice-icon.png" alt="CityVoice"></div><div class="tag">YOUR CITY. YOUR VOICE. YOUR WAY.</div></div><div class="location" id="location">Location not shared</div></header>
 <section class="hero">
 <div class="orb" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M18 12a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z"/><path d="M12 22v2a12 12 0 0 0 24 0v-2M24 36v7m-7 0h14"/></svg></div>
 <h1>Your city,<br><em>at your voice.</em></h1>
