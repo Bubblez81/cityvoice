@@ -145,7 +145,8 @@ const searchTypes = [
   { words: ["pharmacy", "pharmacies", "chemist", "medicine", "medication"], categories: ["healthcare.pharmacy"], terms: ["pharmacy", "chemist"] },
   { words: ["bread", "bakery", "buy bread"], categories: ["commercial.food_and_drink.bakery", "commercial.supermarket"], terms: ["bakery", "bread"] },
   { words: ["sweets", "candy", "chocolates", "confectionery"], categories: ["commercial.food_and_drink", "commercial.supermarket"], terms: ["sweet", "candy", "chocolate", "confectionery"] },
-  { words: ["shop", "shops", "spaza", "spaza shop", "spaza shops", "tuck shop", "convenience store"], categories: ["commercial.supermarket", "commercial.convenience", "commercial.food_and_drink"], terms: ["shop", "spaza", "tuck shop", "convenience store"] },
+  { words: ["spaza", "spaza shop", "spaza shops"], categories: [], terms: [], exactDirectoryCategory: "spaza shop" },
+  { words: ["shop", "shops", "tuck shop", "convenience store"], categories: ["commercial.supermarket", "commercial.convenience", "commercial.food_and_drink"], terms: ["shop", "tuck shop", "convenience store"] },
   { words: ["supermarket", "grocery", "groceries", "food shop"], categories: ["commercial.supermarket"], terms: ["supermarket", "grocery"] },
   { words: ["mall", "shopping centre", "shopping center"], categories: ["commercial.shopping_mall"], terms: ["mall", "shopping centre"] },
   { words: ["restaurant", "food", "takeaway", "take away"], categories: ["catering"], terms: ["restaurant", "takeaway", "fast food"] },
@@ -271,13 +272,13 @@ app.get("/api/places", async (req, res) => {
       item.words.some(word => containsPhrase(q, word))
     );
     const brandSearch = requestedBrand || (!match ? { names: [q] } : null);
-    const categories = brandSearch ? broadBrandCategories.join(",") : match.categories.join(",");
+    const categories = brandSearch ? broadBrandCategories.join(",") : (match.exactDirectoryCategory ? "" : match.categories.join(","));
     const radius = 15000;
     let results = [];
 
     // Third-party results are optional. A provider outage must never hide
     // businesses that the user personally added to the CityVoice Directory.
-    if (API_KEY) {
+    if (API_KEY && !match.exactDirectoryCategory) {
       try {
         const params = new URLSearchParams({
           categories,
@@ -346,6 +347,9 @@ app.get("/api/places", async (req, res) => {
       try {
         const directoryRows = await directoryPool.query("SELECT * FROM business_directory WHERE is_published = TRUE");
         manualResults = directoryRows.rows.filter(row => {
+          if (match && match.exactDirectoryCategory) {
+            return normalize(row.category) === match.exactDirectoryCategory;
+          }
           if (brandSearch) {
             return brandSearch.names.some(term =>
               containsPhrase(row.name, term) || containsPhrase(row.brand, term)
@@ -370,10 +374,10 @@ app.get("/api/places", async (req, res) => {
           const isBarOrNightlifeCategory = barCategoryWords.some(term =>
             containsPhrase(categoryText, term)
           );
-          const isShopSearch = ["shop", "shops", "spaza", "spaza shop", "spaza shops", "tuck shop", "convenience store"].some(term =>
+          const isShopSearch = ["shop", "shops", "tuck shop", "convenience store"].some(term =>
             match.words.includes(term) || match.terms.includes(term)
           );
-          const isShopCategory = ["shop", "spaza", "tuck shop", "convenience store"].some(term =>
+          const isShopCategory = categoryText !== "spaza shop" && ["shop", "tuck shop", "convenience store"].some(term =>
             containsPhrase(categoryText, term)
           );
           return manualCategoryMatch ||
