@@ -262,7 +262,8 @@ function handleNearbyVoiceCommand(command, mode){
   const text=String(command||"").toLowerCase();
   if(/\b(?:next instruction|next turn|repeat instruction)\b/.test(text))return false;
   const asksForAlternatives=/\b(?:other nearby|another nearby|other one|another one|next one|next place|what else|what is the next|what's the next|where is the other|name of the other|show alternatives|other options|nearby alternatives)\b/.test(text);
-  const choosesPlace=mode==="choose"||/\b(?:take me to|navigate to|go to|directions to|route to|choose|select)\b/.test(text)||/\b(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|number (?:one|two|three|four|five|[1-9]|10))\b/.test(text);
+  const isYesNo=/^(?:yes|yeah|yep|sure|okay|ok|start|go ahead|please do|no|nope|not now|cancel|don't|do not)[.! ]*$/.test(text);
+  const choosesPlace=mode==="choose"||(mode==="confirm"&&!isYesNo)||/\b(?:take me to|navigate to|go to|directions to|route to|choose|select)\b/.test(text)||/\b(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|number (?:one|two|three|four|five|[1-9]|10))\b/.test(text);
   if(asksForAlternatives){
     const selected=awaitingNavigationConfirmation;
     const selectedIndex=selected?latestPlaces.findIndex(place=>place===selected):-1;
@@ -316,6 +317,10 @@ function beginVoiceListening(mode){
       speak("Okay, cancelled. What would you like to do next?",()=>beginVoiceListening("search"));
       return;
     }
+    if(mode==="choose"&&/^(?:please )?(?:search|find|look for|show me|i need|i want|where is)\b/.test(command)){
+      awaitingNavigationConfirmation=null;lastAlternativeIndexes=[];latestPlaces=[];
+      mode="search";
+    }
     if(handleNearbyVoiceCommand(command,mode))return;
     if(mode==="navigation"){
       if(/\b(return home|go home|home page|main menu|back to beginning|i am done|i'm done|im done|finished|stop navigation|end navigation)\b/.test(command)){
@@ -336,10 +341,11 @@ function beginVoiceListening(mode){
         else speak("Please tell me where you would like to go.",()=>beginVoiceListening("search"));
         return;
       }
-      if(/\b(no|nope|not now|cancel|don't|do not)\b/.test(command)){
+      if(/\b(no|nope|not now)\b/.test(command)){
         awaitingNavigationConfirmation=null;
-        setStatus("Navigation cancelled. Listening for your next destination.");
-        speak("Okay. Navigation cancelled. Tell me what place you would like to find next.",()=>beginVoiceListening("search"));
+        setStatus("Navigation not started. Waiting for your preferred destination.");
+        if(latestPlaces.length)speak("Okay, I will not start navigation. Which of the nearby places would you prefer? Say its name or number.",()=>beginVoiceListening("choose"));
+        else speak("Okay, I will not start navigation. What place would you like to search for?",()=>beginVoiceListening("search"));
         return;
       }
       speak("Sorry, I did not catch that. Please say yes to start navigation, or no to cancel.",()=>beginVoiceListening("confirm"));
