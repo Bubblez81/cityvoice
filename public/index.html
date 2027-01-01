@@ -235,26 +235,27 @@ function speak(message,afterSpeak){
   window.speechSynthesis.speak(utterance);
 }
 function nearbySelectionIndex(command, mode){
-  const text=String(command||"").toLowerCase();
-  const currentPlace=activeDestination||awaitingNavigationConfirmation;
-  const currentIndex=currentPlace?latestPlaces.findIndex(place=>place===currentPlace):-1;
+  const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
   const ordinalMatch=text.match(/\b(first|1st|one|number one|second|2nd|two|number two|third|3rd|three|number three|fourth|4th|four|fifth|5th|five|number (?:[1-9]|10)|number ten|tenth)\b/);
   if(ordinalMatch){
     const token=ordinalMatch[1];
     const map={first:0,"1st":0,one:0,"number one":0,second:1,"2nd":1,two:1,"number two":1,third:2,"3rd":2,three:2,"number three":2,fourth:3,"4th":3,four:3,fifth:4,"5th":4,five:4,"number ten":9,tenth:9};
     const numberMatch=token.match(/number (\d+)/);
     const ordinal=numberMatch?Number(numberMatch[1])-1:map[token];
-    if(mode==="choose"&&lastAlternativeIndexes.length&&!numberMatch){
-      return lastAlternativeIndexes[ordinal]===undefined?-1:lastAlternativeIndexes[ordinal];
-    }
+    if(mode==="choose"&&lastAlternativeIndexes.length)return lastAlternativeIndexes[ordinal]===undefined?-1:lastAlternativeIndexes[ordinal];
     return ordinal;
   }
-  if(/\b(?:next|another|other)\s+(?:one|place|shop|branch|option)?\b/.test(text))return Math.max(0,currentIndex+1);
   if(/\b(?:closest|nearest)\b/.test(text))return 0;
-  return latestPlaces.findIndex(place=>{
-    const name=placeName(place).toLowerCase();
-    return name.length>2&&(text.includes(name)||name.split(/\s+/).filter(word=>word.length>2).some(word=>text.includes(word)));
+  let bestIndex=-1,bestScore=0;
+  latestPlaces.forEach((place,index)=>{
+    const name=placeName(place).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+    if(!name||name==="unnamed place")return;
+    const words=name.split(/[^a-z0-9]+/).filter(word=>word.length>=3);
+    const spoken=text.split(/[^a-z0-9]+/).filter(word=>word.length>=3);
+    let score=text===name?100:text.includes(name)?90:name.includes(text)&&text.length>=3?85:words.reduce((n,word)=>n+(spoken.includes(word)?(word.length>=4?12:6):0),0);
+    if(score>bestScore){bestScore=score;bestIndex=index}
   });
+  return bestScore>=6?bestIndex:-1;
 }
 function handleNearbyVoiceCommand(command, mode){
   if(!latestPlaces.length)return false;
@@ -263,29 +264,19 @@ function handleNearbyVoiceCommand(command, mode){
   const asksForAlternatives=/\b(?:other nearby|another nearby|other one|another one|next one|next place|what else|what is the next|what's the next|where is the other|name of the other|show alternatives|other options|nearby alternatives)\b/.test(text);
   const choosesPlace=mode==="choose"||/\b(?:take me to|navigate to|go to|directions to|route to|choose|select)\b/.test(text)||/\b(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|number (?:one|two|three|four|five|[1-9]|10))\b/.test(text);
   if(asksForAlternatives){
-    const current=activeDestination||awaitingNavigationConfirmation;
-    const currentIndex=current?latestPlaces.findIndex(place=>place===current):-1;
-    const alternatives=latestPlaces.map((place,index)=>({place,index})).filter(item=>item.index!==currentIndex);
+    const selected=awaitingNavigationConfirmation;
+    const selectedIndex=selected?latestPlaces.findIndex(place=>place===selected):-1;
+    const alternatives=latestPlaces.map((place,index)=>({place,index})).filter(item=>item.index!==selectedIndex);
     lastAlternativeIndexes=alternatives.map(item=>item.index);
-    if(!alternatives.length){
-      speak("I found no other matching places in the nearby results.",()=>beginVoiceListening(mode==="navigation"?"navigation":"search"));
-      return true;
-    }
+    if(!alternatives.length){speak("I found no other matching places nearby.",()=>beginVoiceListening("search"));return true}
     const spoken=alternatives.slice(0,7).map((item,i)=>(i+1)+". "+placeName(item.place)+", "+distanceText(item.place)).join(". ");
-    speak("Other nearby options are: "+spoken+". Say the number or name of the place you want, and I will navigate there.",()=>beginVoiceListening("choose"));
+    speak("Here are the other nearby options: "+spoken+". Which one would you like? Say its name or number.",()=>beginVoiceListening("choose"));
     return true;
   }
   if(choosesPlace){
     const index=nearbySelectionIndex(text,mode);
-    if(index>=0&&index<latestPlaces.length){
-      const place=latestPlaces[index];
-      askNavigationConfirmation(place);
-      return true;
-    }
-    if(mode==="choose"){
-      speak("Please say the number or name of one of the nearby places.",()=>beginVoiceListening("choose"));
-      return true;
-    }
+    if(index>=0&&index<latestPlaces.length){askNavigationConfirmation(latestPlaces[index],true);return true}
+    if(mode==="choose"){speak("I did not match that to a place. Please say the business name or its number, or tell me to search again.",()=>beginVoiceListening("choose"));return true}
   }
   return false;
 }
@@ -312,6 +303,17 @@ function beginVoiceListening(mode){
       }else{
         speak("You're welcome. I'm still here. Tell me where you would like to go, or give me another command.",()=>beginVoiceListening(mode));
       }
+      return;
+    }
+    if(/\b(?:main menu|home page|go home|return home|back to the main menu|back to menu|start again|exit to menu)\b/.test(command)){
+      awaitingNavigationConfirmation=null;lastAlternativeIndexes=[];latestPlaces=[];
+      showHome(true);
+      speak("Back at the main menu. What would you like to find?",()=>beginVoiceListening("search"));
+      return;
+    }
+    if(/\b(?:cancel|cancel that|forget it|never mind|nevermind|stop asking|start over)\b/.test(command)){
+      awaitingNavigationConfirmation=null;lastAlternativeIndexes=[];clearRoute();
+      speak("Okay, cancelled. What would you like to do next?",()=>beginVoiceListening("search"));
       return;
     }
     if(handleNearbyVoiceCommand(command,mode))return;
@@ -398,11 +400,11 @@ function cleanVoiceSearchQuery(phrase){
     .replace(/^a\s+/,"")
     .replace(/\s+i$/,"");
 }
-function askNavigationConfirmation(place){
+function askNavigationConfirmation(place, userSelected=false){
   awaitingNavigationConfirmation=place;
-  const alternativeCount=Math.max(0,latestPlaces.length-1);
-  const prompt="The nearest match is "+placeName(place)+". It is "+distanceText(place)+" away. Would you like me to start GPS navigation?"+(alternativeCount?" There are "+alternativeCount+" other nearby options. You can ask me what the other ones are.":"")+" Please say yes or no.";
-  setStatus("Waiting for your voice confirmation to navigate to "+placeName(place)+".");
+  const name=placeName(place);
+  const prompt=(userSelected?"You selected ":"You can choose ")+name+". Would you like me to start GPS navigation to "+name+"? Please say yes or no.";
+  setStatus("Waiting for confirmation to navigate to "+name+".");
   if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("confirm"));
   else speak(prompt+" To answer by voice, tap the microphone and say yes or no.");
 }
