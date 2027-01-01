@@ -617,10 +617,17 @@ async function searchPlaces(){
     lastAlternativeIndexes=places.map((place,index)=>index);
     setStatus(places.length+" matching places found. Choose your destination before navigation starts.");
     $("mapStatus").textContent="Showing your location and all matching nearby places.";
-    const choices=places.slice(0,10).map((place,index)=>(index+1)+". "+placeName(place)+", "+distanceText(place)).join(". ");
-    const prompt="I found "+places.length+" nearby matches for "+query+". Here are your choices: "+choices+". Which place would you like to go to? Say its number or name.";
-    if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("choose"));
-    else speak(prompt+" Tap a result to choose it.");
+    if(places.length===1){
+      const onlyPlace=places[0];
+      setStatus("One matching place found: "+placeName(onlyPlace)+". Waiting for your navigation decision.");
+      if(voiceSessionActive)askNavigationConfirmation(onlyPlace);
+      else speak("I found one matching place: "+placeName(onlyPlace)+". Would you like me to start GPS navigation there? Say yes or no, or tap the result.");
+    }else{
+      const choices=places.slice(0,10).map((place,index)=>(index+1)+". "+placeName(place)+", "+distanceText(place)).join(". ");
+      const prompt="I found "+places.length+" nearby matches for "+query+". Here are your choices: "+choices+". Which place would you like to go to? Say its number or name.";
+      if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("choose"));
+      else speak(prompt+" Tap a result to choose it.");
+    }
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
     if(voiceSessionActive)speak("I could not complete that search. Tell me another place to search for.",()=>{if(voiceSessionActive)beginVoiceListening("search")});
