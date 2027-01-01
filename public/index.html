@@ -258,26 +258,36 @@ function nearbySelectionIndex(command, mode){
   return bestScore>=6?bestIndex:-1;
 }
 function handleNearbyVoiceCommand(command, mode){
-  if(!latestPlaces.length)return false;
-  const text=String(command||"").toLowerCase();
+  const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
   if(/\b(?:next instruction|next turn|repeat instruction)\b/.test(text))return false;
+  if(!latestPlaces.length)return false;
   const asksForAlternatives=/\b(?:other nearby|another nearby|other one|another one|next one|next place|what else|what is the next|what's the next|where is the other|name of the other|show alternatives|other options|nearby alternatives)\b/.test(text);
   const isYesNo=/^(?:yes|yeah|yep|sure|okay|ok|start|go ahead|please do|no|nope|not now|cancel|don't|do not)[.! ]*$/.test(text);
-  const choosesPlace=mode==="choose"||(mode==="confirm"&&!isYesNo)||/\b(?:take me to|navigate to|go to|directions to|route to|choose|select)\b/.test(text)||/\b(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|number (?:one|two|three|four|five|[1-9]|10))\b/.test(text);
   if(asksForAlternatives){
     const selected=awaitingNavigationConfirmation;
     const selectedIndex=selected?latestPlaces.findIndex(place=>place===selected):-1;
     const alternatives=latestPlaces.map((place,index)=>({place,index})).filter(item=>item.index!==selectedIndex);
     lastAlternativeIndexes=alternatives.map(item=>item.index);
-    if(!alternatives.length){speak("I found no other matching places nearby.",()=>beginVoiceListening("search"));return true}
+    if(!alternatives.length){speak("I found no other matching places nearby. You can name another place to search for, or return to the main menu.",()=>beginVoiceListening("search"));return true}
     const spoken=alternatives.slice(0,7).map((item,i)=>(i+1)+". "+placeName(item.place)+", "+distanceText(item.place)).join(". ");
-    speak("Here are the other nearby options: "+spoken+". Which one would you like? Say its name or number.",()=>beginVoiceListening("choose"));
+    speak("Here are the other nearby options: "+spoken+". Which one would you like? Say its name or number. You can also ask for a new search or say main menu.",()=>beginVoiceListening("choose"));
     return true;
   }
-  if(choosesPlace){
+  if(mode==="choose"||(mode==="confirm"&&!isYesNo)){
     const index=nearbySelectionIndex(text,mode);
-    if(index>=0&&index<latestPlaces.length){askNavigationConfirmation(latestPlaces[index],true);return true}
-    if(mode==="choose"){speak("I did not match that to a place. Please say the business name or its number, or tell me to search again.",()=>beginVoiceListening("choose"));return true}
+    if(index>=0&&index<latestPlaces.length){
+      askNavigationConfirmation(latestPlaces[index],true);
+      return true;
+    }
+    if(mode==="confirm"){
+      awaitingNavigationConfirmation=null;
+      $("searchInput").value=command;
+      setStatus("Searching for your requested destination: "+command);
+      searchPlaces();
+      return true;
+    }
+    // Unmatched words become a fresh search instead of trapping the user in the choice prompt.
+    return false;
   }
   return false;
 }
@@ -306,7 +316,7 @@ function beginVoiceListening(mode){
       }
       return;
     }
-    if(/\b(?:main menu|home page|go home|return home|back to the main menu|back to menu|start again|exit to menu)\b/.test(command)){
+    if(/\b(?:main menu|home page|go home|return home|take me back(?: to)? (?:the )?main menu|take me home|back to (?:the )?main menu|go back|back to menu|start again|exit to menu|home)\b/.test(command)){
       awaitingNavigationConfirmation=null;lastAlternativeIndexes=[];latestPlaces=[];
       showHome(true);
       speak("Back at the main menu. What would you like to find?",()=>beginVoiceListening("search"));
