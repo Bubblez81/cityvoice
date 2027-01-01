@@ -272,13 +272,13 @@ app.get("/api/places", async (req, res) => {
       item.words.some(word => containsPhrase(q, word))
     );
     const brandSearch = requestedBrand || (!match ? { names: [q] } : null);
-    const categories = brandSearch ? broadBrandCategories.join(",") : (match.exactDirectoryCategory ? "" : match.categories.join(","));
+    const categories = brandSearch ? broadBrandCategories.join(",") : (match && match.exactDirectoryCategory ? "" : match.categories.join(","));
     const radius = 15000;
     let results = [];
 
     // Third-party results are optional. A provider outage must never hide
     // businesses that the user personally added to the CityVoice Directory.
-    if (API_KEY && !match.exactDirectoryCategory) {
+    if (API_KEY && !(match && match.exactDirectoryCategory)) {
       try {
         const params = new URLSearchParams({
           categories,
