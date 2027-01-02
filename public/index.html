@@ -326,11 +326,17 @@ function beginVoiceListening(mode){
       for(let i=event.resultIndex;i<event.results.length;i++){
         const result=event.results[i];
         const partial=String(result[0].transcript||"").trim();
-        if(partial && nearbySelectionIndex(partial,mode)>=0){
+        if(!partial)continue;
+        // The first detected speech from the user must silence the spoken list immediately.
+        // Do not wait for a complete/final transcript before cancelling the announcement.
+        if("speechSynthesis" in window && window.speechSynthesis.speaking){
+          window.speechSynthesis.cancel();
+        }
+        const selectedIndex=nearbySelectionIndex(partial,mode);
+        if(selectedIndex>=0){
           voiceBusy=true;
           try{instance.stop()}catch(e){}
           if(recognition===instance)recognition=null;
-          if("speechSynthesis" in window)window.speechSynthesis.cancel();
           handleNearbyVoiceCommand(partial,mode);
           return;
         }
