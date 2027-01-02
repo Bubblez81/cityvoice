@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090b10">
-<link rel="icon" type="image/png" sizes="128x128" href="/cityvoice-icon.png">
-<link rel="apple-touch-icon" href="/cityvoice-icon.png">
-<title>CityVoice — Your city. Your voice.</title>
+<link rel="icon" type="image/png" sizes="128x128" href="/ivoice-icon.svg">
+<link rel="apple-touch-icon" href="/ivoice-icon.svg">
+<title>iVoice — Your city. Your voice.</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#090b10;--panel:#121722;--panel2:#192131;--gold:#d6ad55;--muted:#a9b3c4;--line:#293346;--white:#f7f8fb}
@@ -142,7 +142,7 @@ body.nav-active .leaflet-control-zoom a{background:#101722!important;color:#fff!
 </style>
 </head>
 <body>
-<header><div class="logo">CITYVOICE</div><p>Your city. Your voice. Everything nearby.</p></header>
+<header><div class="logo">iVOICE</div><p>Your city. Your voice. Everything nearby.</p></header>
 <main>
 <button id="navigationVoiceButton" class="secondary" type="button" aria-pressed="false">🎙 TALK ON</button>
 <div id="maneuverBanner" aria-live="polite"><div class="maneuver-symbol" id="maneuverSymbol">↗</div><div class="maneuver-copy"><strong id="maneuverText">Preparing your route…</strong><span id="maneuverDistance">Follow the highlighted road</span></div></div>
@@ -191,7 +191,7 @@ body.nav-active .leaflet-control-zoom a{background:#101722!important;color:#fff!
 <button class="secondary" id="nextStepButton">NEXT INSTRUCTION</button>
 <button id="endNavigationButton">END NAVIGATION / HOME</button>
 </div>
-<p class="status" id="navigationStatus">Keep CityVoice open while following directions.</p>
+<p class="status" id="navigationStatus">Keep iVoice open while following directions.</p>
 </section>
 </main>
 
@@ -659,7 +659,7 @@ async function searchPlaces(){
       card.style.cursor="pointer";
       card.addEventListener("click",()=>askNavigationConfirmation(place));
       card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();askNavigationConfirmation(place)}});
-      const hint=document.createElement("p");hint.textContent="Select to navigate here, or ask CityVoice for another nearby option.";hint.style.color="var(--gold)";
+      const hint=document.createElement("p");hint.textContent="Select to navigate here, or ask iVoice for another nearby option.";hint.style.color="var(--gold)";
       card.append(heading,address,distance,hint);$("results").appendChild(card);
     });
     drawResults(places);
@@ -901,9 +901,9 @@ window.addEventListener("load",async()=>{
   startLocationTracking();
   try{
     await getLocation({enableHighAccuracy:false,timeout:9000,maximumAge:120000});
-    setStatus("GPS connected. CityVoice is ready.");
+    setStatus("GPS connected. iVoice is ready.");
     if(map)map.setView([coordinates.lat,coordinates.lon],14);
-  }catch(error){setStatus("GPS is not ready yet. You can still type a search; CityVoice will request your location when needed.")}
+  }catch(error){setStatus("GPS is not ready yet. You can still type a search; iVoice will request your location when needed.")}
 });
 </script>
 </body>
