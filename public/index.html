@@ -719,14 +719,15 @@ async function searchPlaces(){
     setStatus(places.length+" matching places found. Choose your destination before navigation starts.");
     $("mapStatus").textContent="Showing your location and all matching nearby places.";
     if(places.length===1){
+      // A single named match goes straight to destination confirmation; do not announce a result count.
       const onlyPlace=places[0];
-      setStatus("One matching place found: "+placeName(onlyPlace)+". Waiting for your navigation decision.");
-      if(voiceSessionActive)askNavigationConfirmation(onlyPlace);
-      else speak("I found one matching place: "+placeName(onlyPlace)+". Would you like me to start GPS navigation there? Say yes or no, or tap the result.");
+      setStatus("Found "+placeName(onlyPlace)+". Waiting for your navigation decision.");
+      askNavigationConfirmation(onlyPlace);
     }else{
-      // Announce only the number and category. Names and distances stay on screen.
+      // Multiple matches (including branches of a named chain) are numbered on screen,
+      // already ordered nearest-to-farthest by the search API. Announce the count only.
       const resultLabel=nearbyResultLabel(query);
-      speakChoices("I found "+places.length+" nearby "+resultLabel+". They are shown on your screen from closest to farthest. Say the number or name of the place you want.");
+      speakChoices("I found "+places.length+" nearby "+resultLabel+". They are shown on your screen from closest to farthest, with their distances. Say the number or name of the place you want.");
     }
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
