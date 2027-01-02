@@ -247,12 +247,11 @@ function repeatLastSpoken(afterSpeak){
 }
 function nearbySelectionIndex(command, mode){
   const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
-  const ordinalMatch=text.match(/\b(first|1st|one|1|number one|second|2nd|two|2|number two|third|3rd|three|3|number three|fourth|4th|four|4|fifth|5th|five|5|number (?:[1-9]|10)|number ten|tenth)\b/);
+  // Never interpret a result count inside a sentence as a destination selection.
+  const ordinalMatch=text.match(/^(?:number\s+)?(first|1st|one|1|second|2nd|two|2|third|3rd|three|3|fourth|4th|four|4|fifth|5th|five|5|sixth|6th|six|6|seventh|7th|seven|7|eighth|8th|eight|8|ninth|9th|nine|9|tenth|10th|ten|10)$/);
   if(ordinalMatch){
-    const token=ordinalMatch[1];
-    const map={first:0,"1st":0,one:0,"1":0,"number one":0,second:1,"2nd":1,two:1,"2":1,"number two":1,third:2,"3rd":2,three:2,"3":2,"number three":2,fourth:3,"4th":3,four:3,"4":3,fifth:4,"5th":4,five:4,"5":4,"number ten":9,tenth:9};
-    const numberMatch=token.match(/number (\d+)/);
-    const ordinal=numberMatch?Number(numberMatch[1])-1:map[token];
+    const map={first:0,"1st":0,one:0,"1":0,second:1,"2nd":1,two:1,"2":1,third:2,"3rd":2,three:2,"3":2,fourth:3,"4th":3,four:3,"4":3,fifth:4,"5th":4,five:4,"5":4,sixth:5,"6th":5,six:5,"6":5,seventh:6,"7th":6,seven:6,"7":6,eighth:7,"8th":7,eight:7,"8":7,ninth:8,"9th":8,nine:8,"9":8,tenth:9,"10th":9,ten:9,"10":9};
+    const ordinal=map[ordinalMatch[1]];
     if(mode==="choose"&&lastAlternativeIndexes.length)return lastAlternativeIndexes[ordinal]===undefined?-1:lastAlternativeIndexes[ordinal];
     return ordinal;
   }
@@ -326,9 +325,8 @@ function beginVoiceListening(mode){
       for(let i=event.resultIndex;i<event.results.length;i++){
         const result=event.results[i];
         const partial=String(result[0].transcript||"").trim();
-        // Only interrupt the announcement when the partial transcript matches
-        // an actual destination choice; unrelated audio must not stop speech.
-        if(partial && nearbySelectionIndex(partial,mode)>=0){
+        // Ignore interim transcripts: they may echo the assistant's spoken count.
+        if(result.isFinal && partial && nearbySelectionIndex(partial,mode)>=0){
           voiceBusy=true;
           try{instance.stop()}catch(e){}
           if(recognition===instance)recognition=null;
