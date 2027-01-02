@@ -277,8 +277,9 @@ app.get("/api/places", async (req, res) => {
       item.words.some(word => containsPhrase(q, word))
     );
     const brandSearch = requestedBrand || (!match ? { names: [q] } : null);
-    const categories = brandSearch ? broadBrandCategories.join(",") : (match && match.exactDirectoryCategory ? "" : match.categories.join(","));
-    const radius = 15000;
+    const categories = brandSearch ? broadBrandCategories.join(",") : (match ? (match.exactDirectoryCategory ? "" : match.categories.join(",")) : "");
+    // CityVoice search is strictly limited to a 200 km radius from the user's GPS position.
+    const radius = 200000;
     let results = [];
 
     // Third-party results are optional. A provider outage must never hide
@@ -328,6 +329,7 @@ app.get("/api/places", async (req, res) => {
 
             if (!relevant) return null;
             const distance = calculateDistance(lat, lon, placeLat, placeLon);
+            if (distance > radius) return null;
             return {
               type: "Feature",
               geometry: { type: "Point", coordinates: [placeLon, placeLat] },
@@ -393,6 +395,7 @@ app.get("/api/places", async (req, res) => {
           validCoordinate(Number(row.latitude), Number(row.longitude))
         ).map(row => {
           const distance = calculateDistance(lat, lon, Number(row.latitude), Number(row.longitude));
+          if (distance > radius) return null;
           return {
             type: "Feature",
             geometry: { type: "Point", coordinates: [Number(row.longitude), Number(row.latitude)] },
