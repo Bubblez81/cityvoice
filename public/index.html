@@ -537,7 +537,9 @@ function updateUserMarker(){
   if(!userMarker)userMarker=L.marker(point,{icon,zIndexOffset:1000,interactive:false}).addTo(map);
   else {userMarker.setLatLng(point);userMarker.setIcon(icon)}
   if(activeDestination && !$("navigationPanel").classList.contains("hidden")){
-    map.setView(point,Math.max(map.getZoom(),17),{animate:true,duration:.35});
+    // Keep the user's live GPS marker inside the visible map without forcing
+    // a street-level zoom that hides the rest of the highlighted route.
+    map.panInside(point,{paddingTopLeft:[55,105],paddingBottomRight:[55,115],animate:true});
   }
 }
 function setTravelMode(mode){
@@ -719,14 +721,28 @@ async function searchPlaces(){
       if(voiceSessionActive)askNavigationConfirmation(onlyPlace);
       else speak("I found one matching place: "+placeName(onlyPlace)+". Would you like me to start GPS navigation there? Say yes or no, or tap the result.");
     }else{
-      // Keep the spoken prompt short. The numbered cards already show each
-      // place, address and distance; reading every result delays selection.
-      speakChoices("Your matching places are shown and numbered on the screen. Say the number or name of the place you want.");
+      // Announce only the number and category. Names and distances stay on screen.
+      const resultLabel=nearbyResultLabel(query);
+      speakChoices("I found "+places.length+" nearby "+resultLabel+". They are shown on your screen from closest to farthest. Say the number or name of the place you want.");
     }
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
     if(voiceSessionActive)speak("I could not complete that search. Tell me another place to search for.",()=>{if(voiceSessionActive)beginVoiceListening("search")});
   }finally{searchInProgress=false}
+}
+function nearbyResultLabel(query){
+  const q=String(query||"").toLowerCase();
+  if(/spaza/.test(q))return "spaza shops";
+  if(/tavern|tarven|bar|pub|nightlife|night club|beer|ibhiya|bier|liquor/.test(q))return "taverns and bars";
+  if(/clinic|hospital|doctor|medical/.test(q))return "healthcare places";
+  if(/pharmacy|chemist/.test(q))return "pharmacies";
+  if(/bank|atm|fnb|capitec|absa|nedbank|standard bank|tyme/.test(q))return "banks and ATMs";
+  if(/petrol|fuel|engen|shell|bp|astron/.test(q))return "petrol stations";
+  if(/restaurant|food|takeaway|eat/.test(q))return "places to eat";
+  if(/hotel|guest house|lodge|accommodation/.test(q))return "accommodation places";
+  if(/school|college|university/.test(q))return "schools and colleges";
+  if(/shop|shoprite|checkers|spar|pick.?n.?pay|woolworths|boxer|pep/.test(q))return "shops";
+  return "matching places";
 }
 function getStepText(step){
   return step.instruction||step.text||step.transition_instruction||"Continue along the route";
@@ -869,30 +885,29 @@ async function startNavigation(place){
     if(map)setTimeout(()=>map.invalidateSize(),120);
     $("routeSummary").textContent=(travelMode==="walk"?"Walking":"Driving")+" · "+(route.distance>=1000?(route.distance/1000).toFixed(1)+" km":Math.round(route.distance||0)+" m")+" · about "+formatDuration(route.time);
     renderSteps();
-    if(map&&route.geometry){
+    if(map&&routeCoordinates.length>1){
       if(routeLayer)map.removeLayer(routeLayer);
-      let geometry=route.geometry;
-      if(Array.isArray(geometry)&&geometry.length){
-        const coords=geometry.map(point=>{
-          if(Array.isArray(point))return point;
-          if(point&&Number.isFinite(Number(point.lon))&&Number.isFinite(Number(point.lat)))return [Number(point.lon),Number(point.lat)];
-          return null;
-        }).filter(Boolean);
-        if(coords.length>1)geometry={type:"LineString",coordinates:coords};
+      routeLayer=L.layerGroup().addTo(map);
+      const roadLine=routeCoordinates.map(point=>[point.lat,point.lon]);
+      // Draw a dark casing and a bright gold centre line so the route is
+      // clearly visible against both light and dark street-map tiles.
+      L.polyline(roadLine,{color:"#101820",weight:14,opacity:1,lineCap:"round",lineJoin:"round"}).addTo(routeLayer);
+      L.polyline(roadLine,{color:"#f2c14e",weight:8,opacity:1,lineCap:"round",lineJoin:"round"}).addTo(routeLayer);
+      const routeBounds=routeLayer.getBounds();
+      if(routeBounds.isValid()){
+        map.invalidateSize();
+        map.fitBounds(routeBounds,{paddingTopLeft:[35,85],paddingBottomRight:[35,45],maxZoom:16});
       }
-      if(geometry&&geometry.type){
-         routeLayer=L.layerGroup().addTo(map);
-         L.geoJSON(geometry,{style:{color:"#eaf5ff",weight:13,opacity:.96,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
-         L.geoJSON(geometry,{style:{color:"#168cff",weight:8,opacity:1,lineCap:"round",lineJoin:"round"}}).addTo(routeLayer);
-       }
-      if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});
+    } else {
+      throw new Error("The route was calculated, but the road path was not returned. Please try again.");
     }
     if(map){
       if(destinationMarker)map.removeLayer(destinationMarker);
       destinationMarker=L.circleMarker([destination.lat,destination.lon],{radius:10,color:"#090b10",weight:3,fillColor:"#d6ad55",fillOpacity:1}).addTo(map).bindPopup("Destination: "+destinationTitle);
     }
     updateNavigationProgress();
-    if(map&&userMarker){map.setView([coordinates.lat,coordinates.lon],17,{animate:true});}
+    // Do not zoom tightly onto the starting point here: doing so hides most
+    // of the route immediately after it has been fitted to the map.
     $("navigationStatus").textContent="Live GPS navigation is active. Your position and remaining distance update as you move.";
     setStatus("Live navigation to "+placeName(place)+" is active.");
     if(voiceSessionActive)speakNavigation("Navigating to "+placeName(place)+". "+getStepText(routeSteps[0]||{}));
