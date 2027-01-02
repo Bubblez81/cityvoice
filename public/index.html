@@ -223,9 +223,11 @@ let lastProgressSpeakAt = 0;
 let lastRemainingDistance = null;
 let gpsHeading = null;
 let voiceBusy = false;
+let lastSpokenMessage = "";
 
 function setStatus(message){$("status").textContent=message}
 function speak(message,afterSpeak){
+  lastSpokenMessage=String(message||"");
   if(!("speechSynthesis" in window)){if(afterSpeak)afterSpeak();return}
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(message);
@@ -233,6 +235,14 @@ function speak(message,afterSpeak){
   utterance.rate=1;
   if(afterSpeak)utterance.onend=afterSpeak;
   window.speechSynthesis.speak(utterance);
+}
+function isRepeatRequest(value){
+  const text=String(value||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().replace(/[.!?]+$/g,"");
+  return /^(?:please\\s+)?(?:can you\\s+)?(?:could you\\s+)?(?:repeat(?: that| it| yourself)?|say that again|say it again|tell me again|again please|ndiphinde|phinda(?:\\s+(?:loo nto|loo ntoyo|kwakhona|futhi|lokho))?|yitsho kwakhona|thetha kwakhona|sê dit weer|se dit weer|herhaal(?: dit)?|phinda futhi)$/i.test(text);
+}
+function repeatLastSpoken(afterSpeak){
+  if(!lastSpokenMessage){speak("I have not said anything yet.",afterSpeak);return}
+  speak(lastSpokenMessage,afterSpeak);
 }
 function nearbySelectionIndex(command, mode){
   const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
@@ -308,6 +318,10 @@ function beginVoiceListening(mode){
     voiceBusy=true;
     try{instance.stop()}catch(e){}
     if(recognition===instance)recognition=null;
+    if(isRepeatRequest(phrase)){
+      repeatLastSpoken(()=>{if(voiceSessionActive)beginVoiceListening(mode)});
+      return;
+    }
     if(/\b(thank you|thanks|cheers|okay thanks|ok thanks)\b/.test(command)){
       if(mode==="confirm"){
         speak("You're welcome. Would you like me to start navigation? Please say yes or no.",()=>beginVoiceListening("confirm"));
@@ -575,6 +589,7 @@ function formatDuration(seconds){
 async function searchPlaces(){
   if(searchInProgress)return;
   const query=$("searchInput").value.trim();
+  if(isRepeatRequest(query)){repeatLastSpoken();return;}
   if(!query){setStatus("Please type or say what you are looking for.");return}
   if(recognition){try{recognition.stop()}catch(e){}recognition=null;}
   if("speechSynthesis" in window)window.speechSynthesis.cancel();
@@ -843,7 +858,7 @@ $("locationButton").addEventListener("click",async()=>{
 });
 $("driveMode").addEventListener("click",()=>setTravelMode("drive"));
 $("walkMode").addEventListener("click",()=>setTravelMode("walk"));
-$("repeatButton").addEventListener("click",repeatInstruction);
+$("repeatButton").addEventListener("click",repeatLastSpoken);
 $("nextStepButton").addEventListener("click",nextInstruction);
 $("endNavigationButton").addEventListener("click",()=>{showHome();speak("Navigation ended. Back to the main menu.")});
 $("searchInput").addEventListener("keydown",event=>{if(event.key==="Enter")searchPlaces()});
