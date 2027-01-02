@@ -237,8 +237,8 @@ function speak(message,afterSpeak){
   window.speechSynthesis.speak(utterance);
 }
 function isRepeatRequest(value){
-  const text=String(value||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().replace(/[.!?]+$/g,"");
-  return /^(?:please\\s+)?(?:can you\\s+)?(?:could you\\s+)?(?:repeat(?: that| it| yourself)?|say that again|say it again|tell me again|again please|ndiphinde|phinda(?:\\s+(?:loo nto|loo ntoyo|kwakhona|futhi|lokho))?|yitsho kwakhona|thetha kwakhona|sê dit weer|se dit weer|herhaal(?: dit)?|phinda futhi)$/i.test(text);
+  const text=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!?]+$/g,"");
+  return /^(?:please\s+)?(?:can you\s+)?(?:could you\s+)?(?:repeat(?: that| it| yourself)?|say that again|say it again|tell me again|again please|ndiphinde|phinda(?:\s+(?:loo nto|loo ntoyo|kwakhona|futhi|lokho))?|yitsho kwakhona|thetha kwakhona|se dit weer|herhaal(?: dit)?|phinda futhi)$/i.test(text);
 }
 function repeatLastSpoken(afterSpeak){
   if(!lastSpokenMessage){speak("I have not said anything yet.",afterSpeak);return}
