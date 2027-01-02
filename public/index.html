@@ -247,10 +247,10 @@ function repeatLastSpoken(afterSpeak){
 }
 function nearbySelectionIndex(command, mode){
   const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
-  const ordinalMatch=text.match(/\b(first|1st|one|number one|second|2nd|two|number two|third|3rd|three|number three|fourth|4th|four|fifth|5th|five|number (?:[1-9]|10)|number ten|tenth)\b/);
+  const ordinalMatch=text.match(/\b(first|1st|one|1|number one|second|2nd|two|2|number two|third|3rd|three|3|number three|fourth|4th|four|4|fifth|5th|five|5|number (?:[1-9]|10)|number ten|tenth)\b/);
   if(ordinalMatch){
     const token=ordinalMatch[1];
-    const map={first:0,"1st":0,one:0,"number one":0,second:1,"2nd":1,two:1,"number two":1,third:2,"3rd":2,three:2,"number three":2,fourth:3,"4th":3,four:3,fifth:4,"5th":4,five:4,"number ten":9,tenth:9};
+    const map={first:0,"1st":0,one:0,"1":0,"number one":0,second:1,"2nd":1,two:1,"2":1,"number two":1,third:2,"3rd":2,three:2,"3":2,"number three":2,fourth:3,"4th":3,four:3,"4":3,fifth:4,"5th":4,five:4,"5":4,"number ten":9,tenth:9};
     const numberMatch=token.match(/number (\d+)/);
     const ordinal=numberMatch?Number(numberMatch[1])-1:map[token];
     if(mode==="choose"&&lastAlternativeIndexes.length)return lastAlternativeIndexes[ordinal]===undefined?-1:lastAlternativeIndexes[ordinal];
@@ -319,10 +319,27 @@ function beginVoiceListening(mode){
   const instance=new Recognition();
   recognition=instance;
   instance.lang=$("voiceLanguage")?.value||"en-ZA";
-  instance.continuous=false;
-  instance.interimResults=false;
+  instance.continuous=true;
+  instance.interimResults=true;
   instance.onresult=event=>{
-    const phrase=event.results[0][0].transcript.trim();
+    if(mode==="choose"){
+      for(let i=event.resultIndex;i<event.results.length;i++){
+        const result=event.results[i];
+        const partial=String(result[0].transcript||"").trim();
+        if(partial && nearbySelectionIndex(partial,mode)>=0){
+          voiceBusy=true;
+          try{instance.stop()}catch(e){}
+          if(recognition===instance)recognition=null;
+          if("speechSynthesis" in window)window.speechSynthesis.cancel();
+          handleNearbyVoiceCommand(partial,mode);
+          return;
+        }
+      }
+    }
+    let finalResult=null;
+    for(let i=event.resultIndex;i<event.results.length;i++)if(event.results[i].isFinal)finalResult=event.results[i];
+    if(!finalResult)return;
+    const phrase=finalResult[0].transcript.trim();
     const command=phrase.toLowerCase();
     voiceBusy=true;
     try{instance.stop()}catch(e){}
@@ -385,6 +402,11 @@ function beginVoiceListening(mode){
       return;
     }
     if(handleNearbyVoiceCommand(command,mode))return;
+    if(mode==="choose"){
+      voiceBusy=false;
+      beginVoiceListening("choose");
+      return;
+    }
     if(/\b(go home|main menu|back to beginning|start again)\b/.test(command)){
       showHome(true);speak("Back at the main menu. What would you like to find?",()=>beginVoiceListening("search"));return;
     }
@@ -421,8 +443,8 @@ function beginVoiceListening(mode){
   };
   instance.onend=()=>{
     if(recognition===instance)recognition=null;
-    if(voiceSessionActive&&!voiceBusy&&!(window.speechSynthesis&&window.speechSynthesis.speaking)){
-      setTimeout(()=>{if(voiceSessionActive&&!recognition&&!voiceBusy)beginVoiceListening(mode)},450);
+    if(voiceSessionActive&&!voiceBusy){
+      setTimeout(()=>{if(voiceSessionActive&&!recognition&&!voiceBusy)beginVoiceListening(mode)},250);
     }
   };
   try{instance.start();setStatus(mode==="confirm"?"Listening. Say yes to start navigation or no to cancel.":"Voice is ON. Say a destination or a command.");}
