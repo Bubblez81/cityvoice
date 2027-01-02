@@ -267,6 +267,20 @@ function nearbySelectionIndex(command, mode){
   });
   return bestScore>=6?bestIndex:-1;
 }
+function nearbyInterimSelectionIndex(command, mode){
+  const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim();
+  // Numeric choices must be a complete utterance, never a number embedded
+  // in iVoice's own sentence or another phrase.
+  if(/^(?:number\\s+)?(?:first|1st|one|1|second|2nd|two|2|third|3rd|three|3|fourth|4th|four|4|fifth|5th|five|5|sixth|6th|six|6|seventh|7th|seven|7|eighth|8th|eight|8|ninth|9th|nine|9|tenth|10th|ten|10)$/.test(text)){
+    return nearbySelectionIndex(text,mode);
+  }
+  // For interim name matching, wait until the complete business name is heard.
+  for(let index=0;index<latestPlaces.length;index++){
+    const name=placeName(latestPlaces[index]).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim();
+    if(name.length>=3&&(text===name||text.includes(name)))return index;
+  }
+  return -1;
+}
 function speakChoices(message){
   if(!voiceSessionActive){speak(message+" You can also tap a result to choose it.");return}
   // Keep the microphone listening while iVoice announces results so the user can interrupt.
@@ -325,8 +339,11 @@ function beginVoiceListening(mode){
       for(let i=event.resultIndex;i<event.results.length;i++){
         const result=event.results[i];
         const partial=String(result[0].transcript||"").trim();
-        // Ignore interim transcripts: they may echo the assistant's spoken count.
-        if(result.isFinal && partial && nearbySelectionIndex(partial,mode)>=0){
+        // Act on a live interim result only when it is an unambiguous,
+        // standalone number or a complete place name. The short spoken
+        // prompt contains no shop names or counts to echo back as choices.
+        const interimIndex=nearbyInterimSelectionIndex(partial,mode);
+        if(partial && (result.isFinal ? nearbySelectionIndex(partial,mode)>=0 : interimIndex>=0)){
           voiceBusy=true;
           try{instance.stop()}catch(e){}
           if(recognition===instance)recognition=null;
@@ -702,9 +719,9 @@ async function searchPlaces(){
       if(voiceSessionActive)askNavigationConfirmation(onlyPlace);
       else speak("I found one matching place: "+placeName(onlyPlace)+". Would you like me to start GPS navigation there? Say yes or no, or tap the result.");
     }else{
-      const choices=places.slice(0,10).map((place,index)=>(index+1)+". "+placeName(place)+", "+distanceText(place)).join(". ");
-      const prompt="I found "+places.length+" nearby matches for "+query+". Here are your choices: "+choices+". Which place would you like to go to? Say its number or name.";
-      speakChoices(prompt);
+      // Keep the spoken prompt short. The numbered cards already show each
+      // place, address and distance; reading every result delays selection.
+      speakChoices("Your matching places are shown and numbered on the screen. Say the number or name of the place you want.");
     }
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
