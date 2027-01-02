@@ -491,12 +491,27 @@ app.post("/api/route", async (req, res) => {
     const data = await response.json();
 
     if (!response.ok) {
+      // Keep the provider's explanation in the server logs and pass a safe,
+      // useful reason back to the app instead of hiding every routing failure.
       console.error("Geoapify routing error:", response.status, data);
-      return res.status(502).json({ error: "A route could not be calculated. Try another travel mode or destination." });
+      const providerMessage = String(data && (data.message || data.error) || "").trim();
+      return res.status(502).json({
+        error: providerMessage
+          ? "The routing service returned an error (" + response.status + "): " + providerMessage
+          : "The routing service returned an error (" + response.status + ")."
+      });
     }
 
-    const route = data.results && data.results[0];
-    if (!route) return res.status(404).json({ error: "No route was found for this destination." });
+    // Geoapify normally returns { results: [...] } for format=json.
+    // Accept the equivalent GeoJSON FeatureCollection shape as well, so a
+    // response-format change cannot silently turn a valid route into a 404.
+    const geoFeature = data && Array.isArray(data.features) ? data.features[0] : null;
+    const route = (data && Array.isArray(data.results) && data.results[0]) ||
+      (geoFeature ? { ...(geoFeature.properties || {}), geometry: geoFeature.geometry } : null);
+    if (!route) {
+      console.error("Geoapify routing returned no route object:", data);
+      return res.status(404).json({ error: "The routing service did not return a route for these coordinates. Try another destination." });
+    }
 
     const legs = (route.legs || []).map(leg => ({
       distance: leg.distance,
@@ -523,7 +538,12 @@ app.post("/api/route", async (req, res) => {
     });
   } catch (error) {
     console.error("Route error:", error);
-    res.status(500).json({ error: "Could not calculate directions. Please try again." });
+    const message = error && error.name === "TimeoutError"
+      ? "The routing service took too long to respond. Please try again."
+      : (error && error.message === "fetch failed"
+        ? "The server could not connect to the routing service. Please try again."
+        : "Could not calculate directions. " + String(error && error.message || "Please try again."));
+    res.status(500).json({ error: message });
   }
 });
 
