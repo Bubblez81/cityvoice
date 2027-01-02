@@ -268,6 +268,14 @@ function nearbySelectionIndex(command, mode){
   });
   return bestScore>=6?bestIndex:-1;
 }
+function speakChoices(message){
+  if(!voiceSessionActive){speak(message+" You can also tap a result to choose it.");return}
+  // Keep the microphone listening while iVoice announces results so the user can interrupt.
+  beginVoiceListening("choose");
+  speak(message,()=>{
+    if(voiceSessionActive&&!recognition)beginVoiceListening("choose");
+  });
+}
 function handleNearbyVoiceCommand(command, mode){
   const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
   if(/\b(?:next instruction|next turn|repeat instruction)\b/.test(text))return false;
@@ -281,7 +289,7 @@ function handleNearbyVoiceCommand(command, mode){
     lastAlternativeIndexes=alternatives.map(item=>item.index);
     if(!alternatives.length){speak("I found no other matching places nearby. You can name another place to search for, or return to the main menu.",()=>beginVoiceListening("search"));return true}
     const spoken=alternatives.slice(0,7).map((item,i)=>(i+1)+". "+placeName(item.place)+", "+distanceText(item.place)).join(". ");
-    speak("Here are the other nearby options: "+spoken+". Which one would you like? Say its name or number. You can also ask for a new search or say main menu.",()=>beginVoiceListening("choose"));
+    speakChoices("Here are the other nearby options: "+spoken+". Which one would you like? Say its name or number. You can also ask for a new search or say main menu.");
     return true;
   }
   if(mode==="choose"||(mode==="confirm"&&!isYesNo)){
@@ -674,8 +682,7 @@ async function searchPlaces(){
     }else{
       const choices=places.slice(0,10).map((place,index)=>(index+1)+". "+placeName(place)+", "+distanceText(place)).join(". ");
       const prompt="I found "+places.length+" nearby matches for "+query+". Here are your choices: "+choices+". Which place would you like to go to? Say its number or name.";
-      if(voiceSessionActive)speak(prompt,()=>beginVoiceListening("choose"));
-      else speak(prompt+" Tap a result to choose it.");
+      speakChoices(prompt);
     }
   }catch(error){
     console.error(error);setStatus(error.message);$("results").textContent=error.message;
