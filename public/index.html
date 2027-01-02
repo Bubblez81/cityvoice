@@ -537,7 +537,8 @@ function placeCoords(place){
 function placeName(place){
   const p=place.properties||place;
   return p.name||p.address_line1||"Unnamed place";
-}function placeCategoryIcon(place){
+}
+function placeCategoryIcon(place){
   const p=place.properties||place;
   const categories=(Array.isArray(p.categories)?p.categories:[]).join(" ").toLowerCase().replace(/[_-]+/g," ");
   const text=categories+" "+String(p.category||"").toLowerCase()+" "+String(p.name||"").toLowerCase();
