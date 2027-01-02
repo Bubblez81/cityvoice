@@ -30,6 +30,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #map{height:310px;border-radius:12px;overflow:hidden;background:#202a38}
 .result{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:11px}
 .result h3{color:var(--gold);font-size:16px;margin:0 0 7px}
+.result-heading{display:flex;align-items:center;gap:10px}.place-category-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid rgba(214,173,85,.55);border-radius:11px;background:#0b1018;font-size:21px}.place-map-icon{width:34px;height:34px;display:grid;place-items:center;border:2px solid #d6ad55;border-radius:50% 50% 50% 8px;transform:rotate(-45deg);background:#111722;box-shadow:0 3px 10px rgba(0,0,0,.45);font-size:17px}.place-map-icon span{transform:rotate(45deg)}
 .result p{color:var(--muted);font-size:14px;margin:5px 0;line-height:1.4}
 .result button{margin-top:10px}
 .hidden{display:none!important}
@@ -536,6 +537,33 @@ function placeCoords(place){
 function placeName(place){
   const p=place.properties||place;
   return p.name||p.address_line1||"Unnamed place";
+}function placeCategoryIcon(place){
+  const p=place.properties||place;
+  const categories=(Array.isArray(p.categories)?p.categories:[]).join(" ").toLowerCase().replace(/[_-]+/g," ");
+  const text=categories+" "+String(p.category||"").toLowerCase()+" "+String(p.name||"").toLowerCase();
+  const has=re=>re.test(text);
+  if(has(/stadium|sports ground|sport ground|sports field|soccer field|football field|athletic field|sports centre|sports center|sports club|pitch|court|leisure sport|sport\\./))return {symbol:"🏟️",label:"Sports ground or stadium"};
+  if(has(/clinic|hospital|healthcare|medical|doctor|praxis/))return {symbol:"🏥",label:"Healthcare"};
+  if(has(/pharmacy|chemist/))return {symbol:"💊",label:"Pharmacy"};
+  if(has(/residential|house|home|housing|apartment|dwelling/))return {symbol:"🏠",label:"Home or residential"};
+  if(has(/bank|financial|atm/))return {symbol:"🏦",label:"Bank or ATM"};
+  if(has(/police|saps/))return {symbol:"🚓",label:"Police"};
+  if(has(/fire station|fire service/))return {symbol:"🚒",label:"Fire station"};
+  if(has(/school|education|college|university/))return {symbol:"🎓",label:"Education"};
+  if(has(/church|place of worship|religious/))return {symbol:"⛪",label:"Place of worship"};
+  if(has(/restaurant|catering|fast food|takeaway|food court/))return {symbol:"🍽️",label:"Restaurant or food"};
+  if(has(/bar|pub|tavern|nightlife|nightclub|biergarten|alcohol|liquor|bottle store|beer/))return {symbol:"🍺",label:"Bar, tavern or liquor"};
+  if(has(/hotel|guest house|guesthouse|motel|hostel|accommodation|lodging|lodge/))return {symbol:"🏨",label:"Accommodation"};
+  if(has(/fuel|petrol|gas station|filling station/))return {symbol:"⛽",label:"Petrol station"};
+  if(has(/vehicle|car repair|mechanic|garage|parking/))return {symbol:"🚗",label:"Vehicle service"};
+  if(has(/bakery|bread/))return {symbol:"🥖",label:"Bakery"};
+  if(has(/supermarket|grocery|convenience|shop|retail|commercial/))return {symbol:"🛒",label:"Shop"};
+  if(has(/park|garden|recreation/))return {symbol:"🌳",label:"Park or garden"};
+  if(has(/bus|taxi|transport|train|station/))return {symbol:"🚌",label:"Transport"};
+  if(has(/library/))return {symbol:"📚",label:"Library"};
+  if(has(/post office|postal/))return {symbol:"📮",label:"Post office"};
+  if(has(/government|municipal|civic/))return {symbol:"🏛️",label:"Government service"};
+  return {symbol:"📍",label:"Place"};
 }
 function placeAddress(place){
   const p=place.properties||place;
@@ -556,7 +584,9 @@ function drawResults(places){
   places.forEach((place,index)=>{
     const c=placeCoords(place);
     if(!c)return;
-    L.marker([c.lat,c.lon]).addTo(resultLayer).bindPopup((index+1)+". "+placeName(place));
+    const iconInfo=placeCategoryIcon(place);
+        const placeIcon=L.divIcon({className:"",html:"<div class=\"place-map-icon\" aria-label=\""+iconInfo.label+"\"><span>"+iconInfo.symbol+"</span></div>",iconSize:[38,38],iconAnchor:[19,34]});
+        L.marker([c.lat,c.lon],{icon:placeIcon}).addTo(resultLayer).bindPopup((index+1)+". "+placeName(place));
   });
   const points=places.map(placeCoords).filter(Boolean).map(c=>[c.lat,c.lon]);
   if(coordinates)points.push([coordinates.lat,coordinates.lon]);
@@ -618,7 +648,10 @@ async function searchPlaces(){
     }
     places.forEach((place,index)=>{
       const card=document.createElement("article");card.className="result";
-      const title=document.createElement("h3");title.textContent=(index+1)+". "+placeName(place);
+      const heading=document.createElement("div");heading.className="result-heading";
+            const iconInfo=placeCategoryIcon(place);
+            const categoryIcon=document.createElement("span");categoryIcon.className="place-category-icon";categoryIcon.textContent=iconInfo.symbol;categoryIcon.setAttribute("role","img");categoryIcon.setAttribute("aria-label",iconInfo.label);
+            const title=document.createElement("h3");title.textContent=(index+1)+". "+placeName(place);heading.append(categoryIcon,title);
       const address=document.createElement("p");address.textContent=placeAddress(place);
       const distance=document.createElement("p");distance.textContent="Distance: "+distanceText(place);
       card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label","Navigate to "+placeName(place));
@@ -626,7 +659,7 @@ async function searchPlaces(){
       card.addEventListener("click",()=>askNavigationConfirmation(place));
       card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();askNavigationConfirmation(place)}});
       const hint=document.createElement("p");hint.textContent="Select to navigate here, or ask CityVoice for another nearby option.";hint.style.color="var(--gold)";
-      card.append(title,address,distance,hint);$("results").appendChild(card);
+      card.append(heading,address,distance,hint);$("results").appendChild(card);
     });
     drawResults(places);
     lastAlternativeIndexes=places.map((place,index)=>index);
