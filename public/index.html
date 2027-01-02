@@ -268,15 +268,15 @@ function nearbySelectionIndex(command, mode){
   return bestScore>=6?bestIndex:-1;
 }
 function nearbyInterimSelectionIndex(command, mode){
-  const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim();
+  const text=String(command||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
   // Numeric choices must be a complete utterance, never a number embedded
   // in iVoice's own sentence or another phrase.
-  if(/^(?:number\\s+)?(?:first|1st|one|1|second|2nd|two|2|third|3rd|three|3|fourth|4th|four|4|fifth|5th|five|5|sixth|6th|six|6|seventh|7th|seven|7|eighth|8th|eight|8|ninth|9th|nine|9|tenth|10th|ten|10)$/.test(text)){
+  if(/^(?:number\s+)?(?:first|1st|one|1|second|2nd|two|2|third|3rd|three|3|fourth|4th|four|4|fifth|5th|five|5|sixth|6th|six|6|seventh|7th|seven|7|eighth|8th|eight|8|ninth|9th|nine|9|tenth|10th|ten|10)$/.test(text)){
     return nearbySelectionIndex(text,mode);
   }
   // For interim name matching, wait until the complete business name is heard.
   for(let index=0;index<latestPlaces.length;index++){
-    const name=placeName(latestPlaces[index]).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim();
+    const name=placeName(latestPlaces[index]).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
     if(name.length>=3&&(text===name||text.includes(name)))return index;
   }
   return -1;
