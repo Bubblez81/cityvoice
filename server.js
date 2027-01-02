@@ -17,7 +17,7 @@ function adminAuthorized(req) {
   return !!ADMIN_PATH && supplied.length === ADMIN_PATH.length && supplied === ADMIN_PATH;
 }
 
-const directoryFields = ["name","category","brand","description","address","city","province","latitude","longitude","phone","website","logo_url","image_url","is_published"];
+const directoryFields = ["name","category","brand","description","address","province","municipality_type","municipality","settlement_type","city","area_type","area","latitude","longitude","phone","website","logo_url","image_url","is_published"];
 async function ensureDirectoryTable() {
   if (!directoryPool) return;
   await directoryPool.query(`CREATE TABLE IF NOT EXISTS business_directory (
@@ -29,6 +29,11 @@ async function ensureDirectoryTable() {
     address TEXT,
     city TEXT,
     province TEXT,
+    municipality_type TEXT,
+    municipality TEXT,
+    settlement_type TEXT,
+    area_type TEXT,
+    area TEXT,
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
     phone TEXT,
@@ -40,7 +45,7 @@ async function ensureDirectoryTable() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
-  await directoryPool.query("ALTER TABLE business_directory ADD COLUMN IF NOT EXISTS logo_data BYTEA, ADD COLUMN IF NOT EXISTS logo_mime TEXT, ADD COLUMN IF NOT EXISTS image_data BYTEA, ADD COLUMN IF NOT EXISTS image_mime TEXT");
+  await directoryPool.query("ALTER TABLE business_directory ADD COLUMN IF NOT EXISTS municipality_type TEXT, ADD COLUMN IF NOT EXISTS municipality TEXT, ADD COLUMN IF NOT EXISTS settlement_type TEXT, ADD COLUMN IF NOT EXISTS area_type TEXT, ADD COLUMN IF NOT EXISTS area TEXT, ADD COLUMN IF NOT EXISTS logo_data BYTEA, ADD COLUMN IF NOT EXISTS logo_mime TEXT, ADD COLUMN IF NOT EXISTS image_data BYTEA, ADD COLUMN IF NOT EXISTS image_mime TEXT");
   await directoryPool.query("CREATE INDEX IF NOT EXISTS business_directory_published_idx ON business_directory (is_published)");
   await directoryPool.query("CREATE INDEX IF NOT EXISTS business_directory_name_idx ON business_directory (name)");
 }
@@ -57,7 +62,7 @@ app.get("/api/admin/businesses", async (req, res) => {
   if (!adminAuthorized(req)) return res.sendStatus(404);
   try {
     directoryReady();
-    const result = await directoryPool.query("SELECT id, name, category, brand, description, address, city, province, latitude, longitude, phone, website, logo_url, image_url, is_published, created_at, updated_at FROM business_directory ORDER BY updated_at DESC");
+    const result = await directoryPool.query("SELECT id, name, category, brand, description, address, city, province, municipality_type, municipality, settlement_type, area_type, area, latitude, longitude, phone, website, logo_url, image_url, is_published, created_at, updated_at FROM business_directory ORDER BY updated_at DESC");
     res.json({ businesses: result.rows });
   } catch (error) { res.status(503).json({ error: error.message }); }
 });
@@ -395,7 +400,13 @@ app.get("/api/places", async (req, res) => {
               name: row.name,
               brand: row.brand,
               categories: [row.category],
-              formatted: [row.address, row.city, row.province].filter(Boolean).join(", "),
+              formatted: [row.address, row.area, row.city, row.municipality, row.province].filter(Boolean).join(", "),
+              municipality: row.municipality || "",
+              municipality_type: row.municipality_type || "",
+              settlement_type: row.settlement_type || "",
+              settlement: row.city || "",
+              area: row.area || "",
+              area_type: row.area_type || "",
               address_line1: row.address || "",
               phone: row.phone || "",
               website: row.website || "",
