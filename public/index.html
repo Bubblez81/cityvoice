@@ -918,8 +918,12 @@ async function startNavigation(place){
     else speak("Navigating to "+placeName(place)+". "+getStepText(routeSteps[0]||{}));
     if(map)setTimeout(()=>map.invalidateSize(),180);
   }catch(error){
-    console.error(error);setStatus(error.message);$("navigationStatus").textContent=error.message;
-    if(voiceSessionActive)speak("I could not start that route. Tell me another destination or try again.",()=>beginVoiceListening("search"));
+    console.error("iVoice navigation failed:",error);
+    const reason=String(error&&error.message||"An unknown navigation error occurred.");
+    setStatus("Navigation failed: "+reason);$("navigationStatus").textContent="Navigation failed: "+reason;
+    // Speak the actual failure reason so the user can tell whether the issue
+    // is GPS, the routing provider, or a destination without usable roads.
+    if(voiceSessionActive)speak("I could not start navigation. "+reason+". You can try another destination.",()=>beginVoiceListening("search"));
   }
 }
 function repeatInstruction(){
