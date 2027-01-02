@@ -278,8 +278,8 @@ app.get("/api/places", async (req, res) => {
     );
     const brandSearch = requestedBrand || (!match ? { names: [q] } : null);
     const categories = brandSearch ? broadBrandCategories.join(",") : (match ? (match.exactDirectoryCategory ? "" : match.categories.join(",")) : "");
-    // CityVoice search is strictly limited to a 200 km radius from the user's GPS position.
-    const radius = 200000;
+    // CityVoice search is strictly limited to a 20 km radius from the user's GPS position.
+    const radius = 20000;
     let results = [];
 
     // Third-party results are optional. A provider outage must never hide
