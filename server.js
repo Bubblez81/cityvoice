@@ -282,6 +282,16 @@ app.get("/api/places", async (req, res) => {
     const radius = 20000;
     let results = [];
 
+    // Start the local directory lookup immediately so it runs while the
+    // external places provider is responding, rather than waiting in sequence.
+    const directoryRowsPromise = directoryPool
+      ? directoryPool.query("SELECT * FROM business_directory WHERE is_published = TRUE")
+          .catch(directoryError => {
+            console.error("CityVoice Directory search unavailable:", directoryError.message);
+            return { rows: [] };
+          })
+      : Promise.resolve({ rows: [] });
+
     // Third-party results are optional. A provider outage must never hide
     // businesses that the user personally added to the CityVoice Directory.
     if (API_KEY && !(match && match.exactDirectoryCategory)) {
@@ -352,7 +362,7 @@ app.get("/api/places", async (req, res) => {
     let manualResults = [];
     if (directoryPool) {
       try {
-        const directoryRows = await directoryPool.query("SELECT * FROM business_directory WHERE is_published = TRUE");
+        const directoryRows = await directoryRowsPromise;
         manualResults = directoryRows.rows.filter(row => {
           if (match && match.exactDirectoryCategory) {
             return normalize(row.category) === match.exactDirectoryCategory;
