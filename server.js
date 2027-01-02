@@ -422,7 +422,7 @@ app.get("/api/places", async (req, res) => {
               directory_id: row.id
             }
           };
-        });
+        }).filter(Boolean);
       } catch (directoryError) {
         console.error("CityVoice Directory search unavailable:", directoryError.message);
       }
