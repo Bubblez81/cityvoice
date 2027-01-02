@@ -543,7 +543,7 @@ function placeCategoryIcon(place){
   const categories=(Array.isArray(p.categories)?p.categories:[]).join(" ").toLowerCase().replace(/[_-]+/g," ");
   const text=categories+" "+String(p.category||"").toLowerCase()+" "+String(p.name||"").toLowerCase();
   const has=re=>re.test(text);
-  if(has(/stadium|sports ground|sport ground|sports field|soccer field|football field|athletic field|sports centre|sports center|sports club|pitch|court|leisure sport|sport\\./))return {symbol:"🏟️",label:"Sports ground or stadium"};
+  if(has(/stadium|sports ground|sport ground|sports field|soccer field|football field|athletic field|sports centre|sports center|sports club|pitch|court|leisure sport|sporting/))return {symbol:"🏟️",label:"Sports ground or stadium"};
   if(has(/clinic|hospital|healthcare|medical|doctor|praxis/))return {symbol:"🏥",label:"Healthcare"};
   if(has(/pharmacy|chemist/))return {symbol:"💊",label:"Pharmacy"};
   if(has(/residential|house|home|housing|apartment|dwelling/))return {symbol:"🏠",label:"Home or residential"};
